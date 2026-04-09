@@ -1,125 +1,174 @@
-"""Add multi-tenant SaaS tables
+"""Initial schema — all NXS National Complex tables
 
-Revision ID: 007_saas_multitenant
-Revises: 006_org_structure
-Create Date: 2026-04-08
+Revision ID: 001_initial
+Revises: 
+Create Date: 2026-04-07
 
-Tenants, TenantUsers, APIKeys, UsageEvents
-Adds tenant_id to users table for tenant scoping.
+ISG Engineering Project #24688001 — April 2026
 """
 
 from alembic import op
 import sqlalchemy as sa
+from sqlalchemy.dialects import postgresql
 
-revision     = '007_saas_multitenant'
-down_revision = '006_org_structure'
+revision = '001_initial'
+down_revision = None
 branch_labels = None
-depends_on    = None
+depends_on = None
 
 
 def upgrade() -> None:
 
-    op.create_table('tenants',
-        sa.Column('id',                   sa.String(),    nullable=False),
-        sa.Column('org_name',             sa.String(255), nullable=False),
-        sa.Column('slug',                 sa.String(100), nullable=False),
-        sa.Column('domain',               sa.String(255), nullable=True),
-        sa.Column('admin_email',          sa.String(255), nullable=False),
-        sa.Column('admin_name',           sa.String(255), nullable=True),
-        sa.Column('phone',                sa.String(30),  nullable=True),
-        sa.Column('plan',                 sa.Enum('starter','professional','enterprise','nxs_original','custom', name='plantier'), nullable=False, server_default='trial'),
-        sa.Column('status',               sa.Enum('trial','active','past_due','paused','cancelled','suspended', name='tenantstatus'), nullable=False, server_default='trial'),
-        sa.Column('stripe_customer_id',   sa.String(255), nullable=True),
-        sa.Column('stripe_subscription_id',sa.String(255),nullable=True),
-        sa.Column('stripe_price_id',      sa.String(255), nullable=True),
-        sa.Column('monthly_price_cents',  sa.Integer(),   nullable=True),
-        sa.Column('trial_ends_at',        sa.DateTime(timezone=True), nullable=True),
-        sa.Column('max_users',            sa.Integer(),   nullable=False, server_default='5'),
-        sa.Column('max_facilities',       sa.Integer(),   nullable=False, server_default='1'),
-        sa.Column('max_ai_calls_month',   sa.Integer(),   nullable=False, server_default='500'),
-        sa.Column('ai_calls_this_month',  sa.Integer(),   nullable=False, server_default='0'),
-        sa.Column('logo_url',             sa.String(500), nullable=True),
-        sa.Column('primary_color',        sa.String(20),  nullable=True),
-        sa.Column('white_label',          sa.Boolean(),   nullable=False, server_default='false'),
-        sa.Column('facility_name',        sa.String(255), nullable=True),
-        sa.Column('facility_address',     sa.Text(),      nullable=True),
-        sa.Column('facility_sqft',        sa.Integer(),   nullable=True),
-        sa.Column('notes',                sa.Text(),      nullable=True),
-        sa.Column('is_active',            sa.Boolean(),   nullable=False, server_default='true'),
-        sa.Column('created_at',           sa.DateTime(timezone=True), server_default=sa.text('now()')),
-        sa.Column('current_period_end',   sa.DateTime(timezone=True), nullable=True),
-        sa.PrimaryKeyConstraint('id'),
-        sa.UniqueConstraint('slug'),
-    )
-    op.create_index('ix_tenants_slug',         'tenants', ['slug'])
-    op.create_index('ix_tenants_stripe_cid',   'tenants', ['stripe_customer_id'])
-    op.create_index('ix_tenants_stripe_sub',   'tenants', ['stripe_subscription_id'])
-
-    op.create_table('tenant_users',
-        sa.Column('id',         sa.String(),    nullable=False),
-        sa.Column('tenant_id',  sa.String(),    nullable=False),
-        sa.Column('user_id',    sa.String(),    nullable=False),
-        sa.Column('role',       sa.Enum('public','member','sponsor','investor','staff','admin', name='userrole'), nullable=False, server_default='member'),
-        sa.Column('is_owner',   sa.Boolean(),   nullable=False, server_default='false'),
-        sa.Column('invited_by', sa.String(255), nullable=True),
-        sa.Column('joined_at',  sa.DateTime(timezone=True), server_default=sa.text('now()')),
-        sa.ForeignKeyConstraint(['tenant_id'], ['tenants.id'], ondelete='CASCADE'),
-        sa.ForeignKeyConstraint(['user_id'],   ['users.id'],   ondelete='CASCADE'),
-        sa.PrimaryKeyConstraint('id'),
-        sa.UniqueConstraint('tenant_id', 'user_id', name='uq_tenant_user'),
-    )
-    op.create_index('ix_tenant_users_tenant', 'tenant_users', ['tenant_id'])
-    op.create_index('ix_tenant_users_user',   'tenant_users', ['user_id'])
-
-    op.create_table('api_keys',
-        sa.Column('id',           sa.String(),    nullable=False),
-        sa.Column('tenant_id',    sa.String(),    nullable=False),
-        sa.Column('name',         sa.String(255), nullable=False),
-        sa.Column('key_hash',     sa.String(255), nullable=False),
-        sa.Column('key_prefix',   sa.String(20),  nullable=False),
-        sa.Column('scope',        sa.Enum('read_only','full','webhooks','analytics', name='apikeyscope'), nullable=False, server_default='full'),
-        sa.Column('is_active',    sa.Boolean(),   nullable=False, server_default='true'),
-        sa.Column('last_used_at', sa.DateTime(timezone=True), nullable=True),
-        sa.Column('calls_total',  sa.Integer(),   nullable=False, server_default='0'),
-        sa.Column('calls_today',  sa.Integer(),   nullable=False, server_default='0'),
-        sa.Column('expires_at',   sa.DateTime(timezone=True), nullable=True),
-        sa.Column('created_by',   sa.String(255), nullable=True),
-        sa.Column('notes',        sa.Text(),      nullable=True),
+    # ── users ─────────────────────────────────────────────────────────────────
+    op.create_table('users',
+        sa.Column('id',           sa.String(),     nullable=False),
+        sa.Column('email',        sa.String(255),  nullable=False),
+        sa.Column('display_name', sa.String(255),  nullable=False),
+        sa.Column('hashed_pw',    sa.String(255),  nullable=False),
+        sa.Column('role',         sa.Enum('public','member','sponsor','investor','staff','admin', name='userrole'), nullable=False),
+        sa.Column('is_active',    sa.Boolean(),    nullable=False, server_default='true'),
         sa.Column('created_at',   sa.DateTime(timezone=True), server_default=sa.text('now()')),
-        sa.ForeignKeyConstraint(['tenant_id'], ['tenants.id'], ondelete='CASCADE'),
-        sa.PrimaryKeyConstraint('id'),
-        sa.UniqueConstraint('key_hash'),
-    )
-    op.create_index('ix_api_keys_tenant',   'api_keys', ['tenant_id'])
-    op.create_index('ix_api_keys_hash',     'api_keys', ['key_hash'])
-
-    op.create_table('usage_events',
-        sa.Column('id',          sa.String(),    nullable=False),
-        sa.Column('tenant_id',   sa.String(),    nullable=False),
-        sa.Column('user_id',     sa.String(255), nullable=True),
-        sa.Column('endpoint',    sa.String(255), nullable=False),
-        sa.Column('model',       sa.String(100), nullable=True),
-        sa.Column('tokens_used', sa.Integer(),   nullable=True),
-        sa.Column('latency_ms',  sa.Integer(),   nullable=True),
-        sa.Column('via_api_key', sa.Boolean(),   nullable=False, server_default='false'),
-        sa.Column('created_at',  sa.DateTime(timezone=True), server_default=sa.text('now()')),
-        sa.ForeignKeyConstraint(['tenant_id'], ['tenants.id'], ondelete='CASCADE'),
+        sa.Column('last_login',   sa.DateTime(timezone=True), nullable=True),
         sa.PrimaryKeyConstraint('id'),
     )
-    op.create_index('ix_usage_events_tenant', 'usage_events', ['tenant_id'])
-    op.create_index('ix_usage_events_date',   'usage_events', ['created_at'])
+    op.create_index('ix_users_email', 'users', ['email'], unique=True)
 
-    # Add tenant_id to users (nullable — superadmin has no tenant)
-    op.add_column('users', sa.Column('tenant_id', sa.String(), nullable=True))
-    op.add_column('users', sa.Column('is_superadmin', sa.Boolean(), nullable=False, server_default='false'))
+    # ── facilities ────────────────────────────────────────────────────────────
+    op.create_table('facilities',
+        sa.Column('id',             sa.String(),    nullable=False),
+        sa.Column('name',           sa.String(255), nullable=False),
+        sa.Column('type',           sa.Enum('large_dome','smaller_dome','health_center','outdoor_soccer','hockey_rink','campground', name='facilitytype'), nullable=False),
+        sa.Column('sqft',           sa.Integer(),   nullable=True),
+        sa.Column('capacity',       sa.Integer(),   nullable=True),
+        sa.Column('is_active',      sa.Boolean(),   nullable=False, server_default='true'),
+        sa.Column('metadata',       postgresql.JSON(astext_type=sa.Text()), nullable=True),
+        sa.Column('ffe_elevation',  sa.Integer(),   nullable=True),
+        sa.Column('dimensions',     sa.String(100), nullable=True),
+        sa.PrimaryKeyConstraint('id'),
+    )
+
+    # ── members ───────────────────────────────────────────────────────────────
+    op.create_table('members',
+        sa.Column('id',             sa.String(),    nullable=False),
+        sa.Column('user_id',        sa.String(),    nullable=False),
+        sa.Column('first_name',     sa.String(100), nullable=False),
+        sa.Column('last_name',      sa.String(100), nullable=False),
+        sa.Column('email',          sa.String(255), nullable=False),
+        sa.Column('phone',          sa.String(20),  nullable=True),
+        sa.Column('tier',           sa.Enum('youth_senior','community','premier','championship','elite_performance', name='membershiptier'), nullable=False),
+        sa.Column('join_date',      sa.Date(),      nullable=False),
+        sa.Column('last_visit',     sa.DateTime(timezone=True), nullable=True),
+        sa.Column('is_active',      sa.Boolean(),   nullable=False, server_default='true'),
+        sa.Column('churn_score',    sa.Numeric(4,3), nullable=True),
+        sa.Column('lifetime_value', sa.Numeric(10,2), nullable=False, server_default='0'),
+        sa.Column('health_consent', sa.Boolean(),   nullable=False, server_default='false'),
+        sa.Column('created_at',     sa.DateTime(timezone=True), server_default=sa.text('now()')),
+        sa.ForeignKeyConstraint(['user_id'], ['users.id']),
+        sa.PrimaryKeyConstraint('id'),
+    )
+
+    # ── bookings ──────────────────────────────────────────────────────────────
+    op.create_table('bookings',
+        sa.Column('id',               sa.String(),     nullable=False),
+        sa.Column('member_id',        sa.String(),     nullable=False),
+        sa.Column('facility_id',      sa.String(),     nullable=False),
+        sa.Column('sport_type',       sa.String(100),  nullable=False),
+        sa.Column('booking_date',     sa.Date(),       nullable=False),
+        sa.Column('start_time',       sa.Time(),       nullable=False),
+        sa.Column('duration_mins',    sa.Integer(),    nullable=False),
+        sa.Column('status',           sa.Enum('pending','confirmed','waitlist','cancelled','no_show','completed', name='bookingstatus'), nullable=False),
+        sa.Column('base_rate',        sa.Numeric(8,2), nullable=False),
+        sa.Column('final_price',      sa.Numeric(8,2), nullable=False),
+        sa.Column('demand_score',     sa.Numeric(4,3), nullable=True),
+        sa.Column('stripe_payment_id',sa.String(255),  nullable=True),
+        sa.Column('waitlist_position',sa.Integer(),    nullable=True),
+        sa.Column('created_at',       sa.DateTime(timezone=True), server_default=sa.text('now()')),
+        sa.ForeignKeyConstraint(['member_id'],   ['members.id']),
+        sa.ForeignKeyConstraint(['facility_id'], ['facilities.id']),
+        sa.PrimaryKeyConstraint('id'),
+    )
+    op.create_index('ix_bookings_date_facility', 'bookings', ['booking_date', 'facility_id'])
+
+    # ── events ────────────────────────────────────────────────────────────────
+    op.create_table('events',
+        sa.Column('id',                  sa.String(),     nullable=False),
+        sa.Column('name',                sa.String(255),  nullable=False),
+        sa.Column('category',            sa.Enum('national_championship','regional_tournament','local_league','corporate_event','camp','clinic','community', name='eventcategory'), nullable=False),
+        sa.Column('sport',               sa.String(100),  nullable=False),
+        sa.Column('facility_id',         sa.String(),     nullable=True),
+        sa.Column('start_date',          sa.Date(),       nullable=False),
+        sa.Column('end_date',            sa.Date(),       nullable=False),
+        sa.Column('expected_attendance', sa.Integer(),    nullable=True),
+        sa.Column('actual_attendance',   sa.Integer(),    nullable=True),
+        sa.Column('organizer',           sa.String(255),  nullable=True),
+        sa.Column('revenue',             sa.Numeric(12,2),nullable=False, server_default='0'),
+        sa.Column('status',              sa.String(50),   nullable=False, server_default='upcoming'),
+        sa.Column('notes',               sa.Text(),       nullable=True),
+        sa.Column('created_at',          sa.DateTime(timezone=True), server_default=sa.text('now()')),
+        sa.ForeignKeyConstraint(['facility_id'], ['facilities.id']),
+        sa.PrimaryKeyConstraint('id'),
+    )
+
+    # ── sponsors ──────────────────────────────────────────────────────────────
+    op.create_table('sponsors',
+        sa.Column('id',               sa.String(),     nullable=False),
+        sa.Column('company_name',     sa.String(255),  nullable=False),
+        sa.Column('contact_name',     sa.String(255),  nullable=True),
+        sa.Column('contact_email',    sa.String(255),  nullable=True),
+        sa.Column('tier',             sa.Enum('title','founding','premium','champion','associate','community', name='sponsortier'), nullable=False),
+        sa.Column('sector',           sa.String(100),  nullable=True),
+        sa.Column('annual_spend',     sa.Numeric(12,2),nullable=False),
+        sa.Column('contract_start',   sa.Date(),       nullable=False),
+        sa.Column('contract_end',     sa.Date(),       nullable=False),
+        sa.Column('engagement_score', sa.Numeric(4,3), nullable=True),
+        sa.Column('renewal_risk',     sa.Numeric(4,3), nullable=True),
+        sa.Column('naming_rights',    sa.String(255),  nullable=True),
+        sa.Column('is_active',        sa.Boolean(),    nullable=False, server_default='true'),
+        sa.Column('created_at',       sa.DateTime(timezone=True), server_default=sa.text('now()')),
+        sa.PrimaryKeyConstraint('id'),
+    )
+
+    # ── revenue ───────────────────────────────────────────────────────────────
+    op.create_table('revenue',
+        sa.Column('id',         sa.String(),     nullable=False),
+        sa.Column('date',       sa.Date(),       nullable=False),
+        sa.Column('category',   sa.Enum('membership','tournament','sponsorship','rental','sportai_license','elite_training','food_beverage','retail','health_wellness','youth_camps','hotel','parking','grant','donation', name='revenuecategory'), nullable=False),
+        sa.Column('amount',     sa.Numeric(12,2),nullable=False),
+        sa.Column('source',     sa.String(255),  nullable=True),
+        sa.Column('entity',     sa.String(50),   nullable=False, server_default='NXS Development LLC'),
+        sa.Column('notes',      sa.Text(),        nullable=True),
+        sa.Column('created_at', sa.DateTime(timezone=True), server_default=sa.text('now()')),
+        sa.PrimaryKeyConstraint('id'),
+    )
+    op.create_index('ix_revenue_date', 'revenue', ['date'])
+
+    # ── grants ────────────────────────────────────────────────────────────────
+    op.create_table('grants',
+        sa.Column('id',                 sa.String(),     nullable=False),
+        sa.Column('name',               sa.String(255),  nullable=False),
+        sa.Column('funder',             sa.String(255),  nullable=False),
+        sa.Column('requires_nonprofit', sa.Boolean(),    nullable=False, server_default='true'),
+        sa.Column('amount_requested',   sa.Numeric(12,2),nullable=True),
+        sa.Column('amount_awarded',     sa.Numeric(12,2),nullable=True),
+        sa.Column('deadline',           sa.Date(),       nullable=True),
+        sa.Column('status',             sa.Enum('identified','drafting','submitted','under_review','awarded','declined','renewed', name='grantstatus'), nullable=False),
+        sa.Column('ai_match_score',     sa.Numeric(4,3), nullable=True),
+        sa.Column('notes',              sa.Text(),       nullable=True),
+        sa.Column('created_at',         sa.DateTime(timezone=True), server_default=sa.text('now()')),
+        sa.PrimaryKeyConstraint('id'),
+    )
 
 
 def downgrade() -> None:
-    op.drop_column('users', 'is_superadmin')
-    op.drop_column('users', 'tenant_id')
-    op.drop_table('usage_events')
-    op.drop_table('api_keys')
-    op.drop_table('tenant_users')
-    op.drop_table('tenants')
-    for t in ['apikeyscope','tenantstatus','plantier']:
-        op.execute(f"DROP TYPE IF EXISTS {t}")
+    op.drop_table('grants')
+    op.drop_table('revenue')
+    op.drop_table('sponsors')
+    op.drop_table('events')
+    op.drop_table('bookings')
+    op.drop_table('members')
+    op.drop_table('facilities')
+    op.drop_table('users')
+    # Drop enums
+    for enum in ['userrole','facilitytype','membershiptier','bookingstatus',
+                 'eventcategory','sponsortier','revenuecategory','grantstatus']:
+        op.execute(f'DROP TYPE IF EXISTS {enum}')

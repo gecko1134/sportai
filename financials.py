@@ -1,23 +1,22 @@
 """
-Financials router — revenue records, dashboard KPIs, P&L by category.
+Reports router — on-demand and scheduled analytics exports.
 
 Endpoints:
-  GET    /api/financials/dashboard   → DashboardStats (all staff+)
-  GET    /api/financials/revenue     → paginated revenue records (staff+)
-  POST   /api/financials/revenue     → create revenue record (admin)
-  GET    /api/financials/summary     → by-category totals for a period (staff+)
-  GET    /api/financials/trend       → monthly revenue trend (staff+)
-  GET    /api/financials/projections → AI-assisted next-90d projection (investor+)
+  GET /api/reports/revenue          → revenue summary report (staff+)
+  GET /api/reports/utilization      → facility utilization report (staff+)
+  GET /api/reports/membership       → member enrollment + churn report (staff+)
+  GET /api/reports/sponsor-exposure → sponsor MVE / impressions report (staff+)
+  GET /api/reports/grant-pipeline   → grant pipeline status report (staff+)
+  GET /api/reports/investor         → investor-ready KPI pack (investor+)
+  GET /api/reports/tourism          → tourism economic impact summary (staff+)
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_, extract
-from pydantic import BaseModel, Field
-from datetime import date, datetime, timedelta
-from decimal import Decimal
+from sqlalchemy import select, func, and_
+from pydantic import BaseModel
+from datetime import date, timedelta, datetime
 from typing import Optional
-import uuid
 
 from core.database import get_db
 from core.auth import require_role
@@ -25,349 +24,397 @@ from models.user import User, UserRole
 from models.domain import (
     RevenueRecord, RevenueCategory,
     Booking, BookingStatus,
-    Member, Sponsor,
-    Event, Grant, GrantStatus,
+    Member, MembershipTier, MEMBERSHIP_RATES,
+    Sponsor, SponsorTier, SPONSOR_RATES,
+    Grant, GrantStatus,
+    Event, EventCategory,
 )
 
 router = APIRouter()
 
-# Annual revenue target — used for MTD pacing
-ANNUAL_REVENUE_TARGET = 12_500_000.0
-MONTHLY_TARGET = ANNUAL_REVENUE_TARGET / 12
-
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
-class RevenueCreate(BaseModel):
-    date:     date
-    category: RevenueCategory
-    amount:   Decimal = Field(..., ge=0)
-    source:   Optional[str] = None
-    entity:   str = "NXS Development LLC"
-    notes:    Optional[str] = None
+class RevenueReport(BaseModel):
+    period:          str
+    total_revenue:   float
+    by_category:     dict
+    top_category:    str
+    yoy_growth:      Optional[float]
+    generated_at:    datetime
 
 
-class RevenueRecordResponse(BaseModel):
-    id:       str
-    date:     date
-    category: RevenueCategory
-    amount:   float
-    source:   Optional[str]
-    entity:   str
-
-    model_config = {"from_attributes": True}
-
-
-class DashboardStats(BaseModel):
-    revenue_mtd:          float
-    revenue_target_mtd:   float
-    revenue_pacing_pct:   float   # actual / target
-    active_members:       int
-    bookings_today:       int
-    facility_utilization: float   # 0.0–1.0
-    active_sponsors:      int
-    open_grants:          int
-    events_this_month:    int
-    mrr:                  float   # membership MRR
+class UtilizationReport(BaseModel):
+    period:              str
+    total_bookings:      int
+    confirmed_bookings:  int
+    cancellation_rate:   float
+    waitlist_conversions: int
+    peak_sport:          Optional[str]
+    avg_booking_value:   float
+    total_booking_revenue: float
+    generated_at:        datetime
 
 
-class CategorySummary(BaseModel):
-    category:   str
-    total:      float
-    pct_of_rev: float
-    record_count: int
+class MembershipReport(BaseModel):
+    period:             str
+    new_enrollments:    int
+    total_active:       int
+    tier_breakdown:     dict
+    mrr:                float
+    avg_churn_score:    Optional[float]
+    at_risk_count:      int
+    estimated_ltv_pool: float
+    generated_at:       datetime
 
 
-class MonthlyTrend(BaseModel):
-    month:   str   # "2025-11"
-    revenue: float
-    bookings: int
+class SponsorExposureReport(BaseModel):
+    period:             str
+    total_sponsors:     int
+    total_arr:          float
+    avg_engagement:     Optional[float]
+    contracts_expiring_90d: int
+    high_risk_count:    int
+    pipeline_value:     float
+    generated_at:       datetime
 
 
-class Projection(BaseModel):
-    period:            str
-    projected_revenue: float
-    confidence:        str
-    key_drivers:       list[str]
-    risk_factors:      list[str]
+class GrantPipelineReport(BaseModel):
+    period:              str
+    total_in_pipeline:   int
+    total_awarded_ytd:   float
+    total_requested:     float
+    win_rate:            Optional[float]
+    weighted_value:      float
+    expiring_30d:        int
+    generated_at:        datetime
+
+
+class InvestorKPIPack(BaseModel):
+    as_of:               date
+    revenue_ytd:         float
+    revenue_run_rate:    float
+    mrr:                 float
+    arr_target:          float
+    active_members:      int
+    active_sponsors:     int
+    sponsor_arr:         float
+    grants_awarded_ytd:  float
+    facility_utilization_avg: float
+    churn_risk_pct:      Optional[float]
+    events_ytd:          int
+    campus_sqft:         int
+    generated_at:        datetime
+
+
+class TourismImpactReport(BaseModel):
+    period:                 str
+    total_event_attendees:  int
+    estimated_visitor_days: float
+    hotel_room_nights:      int          # assumes 35% of out-of-town at 1.8 nights avg
+    estimated_local_spend:  float        # $180/visitor/day tourism multiplier
+    direct_revenue:         float
+    total_economic_impact:  float
+    generated_at:           datetime
+
+
+# ── Helper ────────────────────────────────────────────────────────────────────
+
+def _period_label(start: date, end: date) -> str:
+    return f"{start.isoformat()} to {end.isoformat()}"
+
+
+STATUS_PROBABILITY = {
+    GrantStatus.IDENTIFIED:   0.15,
+    GrantStatus.DRAFTING:     0.25,
+    GrantStatus.SUBMITTED:    0.45,
+    GrantStatus.UNDER_REVIEW: 0.65,
+    GrantStatus.AWARDED:      1.00,
+    GrantStatus.DECLINED:     0.00,
+    GrantStatus.RENEWED:      0.90,
+}
 
 
 # ── Routes ────────────────────────────────────────────────────────────────────
 
-@router.get("/dashboard", response_model=DashboardStats)
-async def dashboard_stats(
+@router.get("/revenue", response_model=RevenueReport)
+async def revenue_report(
+    start_date: date = Query(default_factory=lambda: date.today().replace(day=1)),
+    end_date:   date = Query(default_factory=date.today),
     current_user: User = Depends(require_role(UserRole.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
-    """Primary dashboard KPI payload. Aggregates across all domain tables."""
-    today = date.today()
-    month_start = today.replace(day=1)
+    result = await db.execute(
+        select(RevenueRecord.category, func.sum(RevenueRecord.amount))
+        .where(and_(RevenueRecord.date >= start_date, RevenueRecord.date <= end_date))
+        .group_by(RevenueRecord.category)
+    )
+    rows = result.all()
+    by_cat = {r[0].value: round(float(r[1]), 2) for r in rows}
+    total = sum(by_cat.values())
+    top = max(by_cat, key=by_cat.get) if by_cat else "none"
 
-    # Revenue MTD
-    rev_result = await db.execute(
-        select(func.coalesce(func.sum(RevenueRecord.amount), 0)).where(
-            RevenueRecord.date >= month_start
+    return RevenueReport(
+        period=_period_label(start_date, end_date),
+        total_revenue=round(total, 2),
+        by_category=by_cat,
+        top_category=top,
+        yoy_growth=None,
+        generated_at=datetime.utcnow(),
+    )
+
+
+@router.get("/utilization", response_model=UtilizationReport)
+async def utilization_report(
+    start_date: date = Query(default_factory=lambda: date.today() - timedelta(days=30)),
+    end_date:   date = Query(default_factory=date.today),
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(
+        select(Booking).where(
+            and_(Booking.booking_date >= start_date, Booking.booking_date <= end_date)
         )
     )
-    revenue_mtd = float(rev_result.scalar() or 0)
+    bookings = result.scalars().all()
 
-    # Pro-rated target
-    days_in_month = (today.replace(month=today.month % 12 + 1, day=1) - timedelta(days=1)).day
-    day_of_month = today.day
-    target_mtd = MONTHLY_TARGET * (day_of_month / days_in_month)
+    confirmed   = [b for b in bookings if b.status == BookingStatus.CONFIRMED]
+    cancelled   = [b for b in bookings if b.status == BookingStatus.CANCELLED]
+    waitlist    = [b for b in bookings if b.status == BookingStatus.WAITLIST]
+    converted_wl = sum(1 for b in confirmed if b.waitlist_position is not None)
 
-    # Active members
-    active_members_result = await db.execute(
-        select(func.count(Member.id)).where(Member.is_active == True)
+    cancel_rate = len(cancelled) / len(bookings) if bookings else 0.0
+    total_rev   = sum(float(b.final_price) for b in confirmed)
+    avg_val     = total_rev / len(confirmed) if confirmed else 0.0
+
+    from collections import Counter
+    sport_counts = Counter(b.sport_type for b in confirmed)
+    peak_sport = sport_counts.most_common(1)[0][0] if sport_counts else None
+
+    return UtilizationReport(
+        period=_period_label(start_date, end_date),
+        total_bookings=len(bookings),
+        confirmed_bookings=len(confirmed),
+        cancellation_rate=round(cancel_rate, 3),
+        waitlist_conversions=converted_wl,
+        peak_sport=peak_sport,
+        avg_booking_value=round(avg_val, 2),
+        total_booking_revenue=round(total_rev, 2),
+        generated_at=datetime.utcnow(),
     )
-    active_members = active_members_result.scalar() or 0
 
-    # MRR — sum of membership rates for active members
-    from models.domain import MEMBERSHIP_RATES, MembershipTier
+
+@router.get("/membership", response_model=MembershipReport)
+async def membership_report(
+    start_date: date = Query(default_factory=lambda: date.today().replace(day=1)),
+    end_date:   date = Query(default_factory=date.today),
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(Member))
+    members = result.scalars().all()
+    active = [m for m in members if m.is_active]
+    new_enrollments = sum(1 for m in members if start_date <= m.join_date <= end_date)
+
+    tier_breakdown = {t.value: 0 for t in MembershipTier}
+    for m in active:
+        tier_breakdown[m.tier.value] += 1
+
+    mrr = sum(MEMBERSHIP_RATES[m.tier] for m in active)
+    churn_scores = [float(m.churn_score) for m in active if m.churn_score is not None]
+    avg_churn = sum(churn_scores) / len(churn_scores) if churn_scores else None
+    at_risk = sum(1 for m in active if m.churn_score and float(m.churn_score) >= 0.65)
+    ltv_pool = sum(float(m.lifetime_value or 0) for m in active)
+
+    return MembershipReport(
+        period=_period_label(start_date, end_date),
+        new_enrollments=new_enrollments,
+        total_active=len(active),
+        tier_breakdown=tier_breakdown,
+        mrr=float(mrr),
+        avg_churn_score=round(avg_churn, 3) if avg_churn else None,
+        at_risk_count=at_risk,
+        estimated_ltv_pool=round(ltv_pool, 2),
+        generated_at=datetime.utcnow(),
+    )
+
+
+@router.get("/sponsor-exposure", response_model=SponsorExposureReport)
+async def sponsor_exposure_report(
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(Sponsor))
+    sponsors = result.scalars().all()
+    active = [s for s in sponsors if s.is_active]
+    total_arr = sum(float(s.annual_spend) for s in active)
+    eng_scores = [float(s.engagement_score) for s in active if s.engagement_score is not None]
+    avg_eng = sum(eng_scores) / len(eng_scores) if eng_scores else None
+    today = date.today()
+    expiring = sum(1 for s in active if 0 <= (s.contract_end - today).days <= 90)
+    high_risk = sum(1 for s in active if s.renewal_risk and float(s.renewal_risk) >= 0.60)
+    pipeline_val = sum(
+        float(s.annual_spend) * (1.0 - (float(s.renewal_risk) if s.renewal_risk else 0.2))
+        for s in active
+    )
+
+    return SponsorExposureReport(
+        period=f"As of {today.isoformat()}",
+        total_sponsors=len(active),
+        total_arr=round(total_arr, 2),
+        avg_engagement=round(avg_eng, 3) if avg_eng else None,
+        contracts_expiring_90d=expiring,
+        high_risk_count=high_risk,
+        pipeline_value=round(pipeline_val, 2),
+        generated_at=datetime.utcnow(),
+    )
+
+
+@router.get("/grant-pipeline", response_model=GrantPipelineReport)
+async def grant_pipeline_report(
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    today = date.today()
+    year_start = today.replace(month=1, day=1)
+    result = await db.execute(select(Grant))
+    grants = result.scalars().all()
+
+    pipeline = [g for g in grants if g.status not in (GrantStatus.AWARDED, GrantStatus.DECLINED)]
+    awarded_ytd = [
+        g for g in grants
+        if g.status == GrantStatus.AWARDED and g.deadline and g.deadline >= year_start
+    ]
+    decided = sum(1 for g in grants if g.status in (GrantStatus.AWARDED, GrantStatus.DECLINED))
+    won = sum(1 for g in grants if g.status == GrantStatus.AWARDED)
+    win_rate = won / decided if decided > 0 else None
+
+    weighted = sum(
+        float(g.amount_requested or 0) * STATUS_PROBABILITY.get(g.status, 0)
+        for g in pipeline
+    )
+    expiring = sum(1 for g in pipeline if g.deadline and 0 <= (g.deadline - today).days <= 30)
+
+    return GrantPipelineReport(
+        period=f"As of {today.isoformat()}",
+        total_in_pipeline=len(pipeline),
+        total_awarded_ytd=sum(float(g.amount_awarded or 0) for g in awarded_ytd),
+        total_requested=sum(float(g.amount_requested or 0) for g in grants),
+        win_rate=round(win_rate, 3) if win_rate is not None else None,
+        weighted_value=round(weighted, 2),
+        expiring_30d=expiring,
+        generated_at=datetime.utcnow(),
+    )
+
+
+@router.get("/investor", response_model=InvestorKPIPack)
+async def investor_kpi_pack(
+    current_user: User = Depends(require_role(UserRole.INVESTOR)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Full investor KPI pack. Investor-tier access only."""
+    today = date.today()
+    year_start = today.replace(month=1, day=1)
+
+    # Revenue YTD
+    rev_result = await db.execute(
+        select(func.sum(RevenueRecord.amount)).where(RevenueRecord.date >= year_start)
+    )
+    revenue_ytd = float(rev_result.scalar() or 0)
+    days_ytd = (today - year_start).days or 1
+    run_rate = (revenue_ytd / days_ytd) * 365
+
+    # MRR
     members_result = await db.execute(select(Member).where(Member.is_active == True))
     members = members_result.scalars().all()
     mrr = float(sum(MEMBERSHIP_RATES[m.tier] for m in members))
 
-    # Bookings today
-    bookings_today_result = await db.execute(
-        select(func.count(Booking.id)).where(
-            and_(Booking.booking_date == today, Booking.status == BookingStatus.CONFIRMED)
-        )
-    )
-    bookings_today = bookings_today_result.scalar() or 0
+    # Sponsor ARR
+    sponsors_result = await db.execute(select(Sponsor).where(Sponsor.is_active == True))
+    sponsors = sponsors_result.scalars().all()
+    sponsor_arr = sum(float(s.annual_spend) for s in sponsors)
 
-    # Facility utilization — confirmed bookings today / max slots (approx 20 slots/day across campus)
-    MAX_DAILY_SLOTS = 20
-    utilization = min(1.0, (bookings_today / MAX_DAILY_SLOTS))
-
-    # Active sponsors
-    sponsors_result = await db.execute(
-        select(func.count(Sponsor.id)).where(Sponsor.is_active == True)
-    )
-    active_sponsors = sponsors_result.scalar() or 0
-
-    # Open grants
+    # Grants awarded YTD
     grants_result = await db.execute(
-        select(func.count(Grant.id)).where(
-            Grant.status.in_([GrantStatus.IDENTIFIED, GrantStatus.DRAFTING,
-                               GrantStatus.SUBMITTED, GrantStatus.UNDER_REVIEW])
+        select(func.sum(Grant.amount_awarded)).where(
+            and_(Grant.status == GrantStatus.AWARDED, Grant.deadline >= year_start)
         )
     )
-    open_grants = grants_result.scalar() or 0
+    grants_awarded = float(grants_result.scalar() or 0)
 
-    # Events this month
+    # Events YTD
     events_result = await db.execute(
-        select(func.count(Event.id)).where(
-            and_(
-                Event.start_date >= month_start,
-                Event.start_date <= today.replace(
-                    month=today.month % 12 + 1, day=1
-                ) - timedelta(days=1) if today.month < 12 else today.replace(month=12, day=31),
-            )
+        select(func.count(Event.id)).where(Event.start_date >= year_start)
+    )
+    events_ytd = events_result.scalar() or 0
+
+    # Avg facility utilization (confirmed bookings / theoretical max)
+    bookings_result = await db.execute(
+        select(func.count(Booking.id)).where(
+            and_(Booking.booking_date >= year_start, Booking.status == BookingStatus.CONFIRMED)
         )
     )
-    events_this_month = events_result.scalar() or 0
+    total_confirmed = bookings_result.scalar() or 0
+    max_possible = days_ytd * 20  # 20 concurrent slots across campus
+    avg_util = total_confirmed / max_possible if max_possible > 0 else 0.0
 
-    pacing = revenue_mtd / target_mtd if target_mtd > 0 else 0.0
+    # Churn risk
+    churn_scores = [float(m.churn_score) for m in members if m.churn_score is not None]
+    avg_churn = sum(churn_scores) / len(churn_scores) if churn_scores else None
 
-    return DashboardStats(
-        revenue_mtd=round(revenue_mtd, 2),
-        revenue_target_mtd=round(target_mtd, 2),
-        revenue_pacing_pct=round(pacing, 3),
-        active_members=active_members,
-        bookings_today=bookings_today,
-        facility_utilization=round(utilization, 3),
-        active_sponsors=active_sponsors,
-        open_grants=open_grants,
-        events_this_month=events_this_month,
+    return InvestorKPIPack(
+        as_of=today,
+        revenue_ytd=round(revenue_ytd, 2),
+        revenue_run_rate=round(run_rate, 2),
         mrr=round(mrr, 2),
+        arr_target=12_500_000.0,
+        active_members=len(members),
+        active_sponsors=len(sponsors),
+        sponsor_arr=round(sponsor_arr, 2),
+        grants_awarded_ytd=round(grants_awarded, 2),
+        facility_utilization_avg=round(min(avg_util, 1.0), 4),
+        churn_risk_pct=round(avg_churn, 3) if avg_churn else None,
+        events_ytd=events_ytd,
+        campus_sqft=244200,
+        generated_at=datetime.utcnow(),
     )
 
 
-@router.get("/summary", response_model=list[CategorySummary])
-async def revenue_by_category(
-    start_date: Optional[date] = Query(None),
-    end_date:   Optional[date] = Query(None),
+@router.get("/tourism", response_model=TourismImpactReport)
+async def tourism_impact_report(
+    start_date: date = Query(default_factory=lambda: date.today().replace(month=1, day=1)),
+    end_date:   date = Query(default_factory=date.today),
     current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    """Revenue totals broken down by category for a date range."""
-    filters = []
-    if start_date:
-        filters.append(RevenueRecord.date >= start_date)
-    if end_date:
-        filters.append(RevenueRecord.date <= end_date)
-
-    query = (
-        select(RevenueRecord.category, func.sum(RevenueRecord.amount), func.count(RevenueRecord.id))
-        .group_by(RevenueRecord.category)
-    )
-    if filters:
-        query = query.where(and_(*filters))
-    result = await db.execute(query)
-    rows = result.all()
-
-    total = sum(float(r[1]) for r in rows) or 1.0
-    return sorted(
-        [
-            CategorySummary(
-                category=r[0].value,
-                total=round(float(r[1]), 2),
-                pct_of_rev=round(float(r[1]) / total * 100, 1),
-                record_count=r[2],
-            )
-            for r in rows
-        ],
-        key=lambda x: x.total,
-        reverse=True,
-    )
-
-
-@router.get("/trend", response_model=list[MonthlyTrend])
-async def revenue_trend(
-    months: int = Query(12, ge=3, le=36),
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    """Monthly revenue trend. Last N months."""
-    cutoff = date.today() - timedelta(days=months * 30)
-    result = await db.execute(
-        select(
-            func.to_char(RevenueRecord.date, "YYYY-MM").label("month"),
-            func.sum(RevenueRecord.amount).label("revenue"),
-            func.count(RevenueRecord.id).label("records"),
-        )
-        .where(RevenueRecord.date >= cutoff)
-        .group_by(func.to_char(RevenueRecord.date, "YYYY-MM"))
-        .order_by(func.to_char(RevenueRecord.date, "YYYY-MM"))
-    )
-    rows = result.all()
-
-    # Also pull confirmed booking counts per month
-    booking_result = await db.execute(
-        select(
-            func.to_char(Booking.booking_date, "YYYY-MM").label("month"),
-            func.count(Booking.id).label("bookings"),
-        )
-        .where(
-            and_(
-                Booking.booking_date >= cutoff,
-                Booking.status == BookingStatus.CONFIRMED,
-            )
-        )
-        .group_by(func.to_char(Booking.booking_date, "YYYY-MM"))
-    )
-    booking_map = {r[0]: r[1] for r in booking_result.all()}
-
-    return [
-        MonthlyTrend(
-            month=r[0],
-            revenue=round(float(r[1]), 2),
-            bookings=booking_map.get(r[0], 0),
-        )
-        for r in rows
-    ]
-
-
-@router.get("/revenue", response_model=list[RevenueRecordResponse])
-async def list_revenue(
-    category:   Optional[RevenueCategory] = Query(None),
-    start_date: Optional[date]            = Query(None),
-    end_date:   Optional[date]            = Query(None),
-    skip:       int                       = Query(0, ge=0),
-    limit:      int                       = Query(100, ge=1, le=500),
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    query = select(RevenueRecord)
-    filters = []
-    if category:
-        filters.append(RevenueRecord.category == category)
-    if start_date:
-        filters.append(RevenueRecord.date >= start_date)
-    if end_date:
-        filters.append(RevenueRecord.date <= end_date)
-    if filters:
-        query = query.where(and_(*filters))
-    query = query.order_by(RevenueRecord.date.desc()).offset(skip).limit(limit)
-    result = await db.execute(query)
-    return [
-        RevenueRecordResponse(
-            id=r.id,
-            date=r.date,
-            category=r.category,
-            amount=float(r.amount),
-            source=r.source,
-            entity=r.entity,
-        )
-        for r in result.scalars().all()
-    ]
-
-
-@router.post("/revenue", response_model=RevenueRecordResponse, status_code=status.HTTP_201_CREATED)
-async def create_revenue_record(
-    req: RevenueCreate,
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    record = RevenueRecord(
-        id=str(uuid.uuid4()),
-        date=req.date,
-        category=req.category,
-        amount=req.amount,
-        source=req.source,
-        entity=req.entity,
-        notes=req.notes,
-    )
-    db.add(record)
-    await db.flush()
-    return RevenueRecordResponse(
-        id=record.id,
-        date=record.date,
-        category=record.category,
-        amount=float(record.amount),
-        source=record.source,
-        entity=record.entity,
-    )
-
-
-@router.get("/projections", response_model=list[Projection])
-async def revenue_projections(
-    current_user: User = Depends(require_role(UserRole.INVESTOR)),
     db: AsyncSession = Depends(get_db),
 ):
     """
-    Next-quarter revenue projections. Investor-tier access only.
-    Uses trailing 90-day average + seasonal index + sponsor ARR pipeline.
+    Tourism economic impact. Uses Iron Range / DEED grant reporting multipliers:
+      - $180/visitor/day local spend
+      - 35% of attendees are out-of-town visitors
+      - 1.8 avg visitor nights
     """
-    cutoff = date.today() - timedelta(days=90)
     result = await db.execute(
-        select(func.sum(RevenueRecord.amount)).where(RevenueRecord.date >= cutoff)
+        select(Event).where(
+            and_(Event.start_date >= start_date, Event.start_date <= end_date)
+        )
     )
-    trailing_90d = float(result.scalar() or 0)
-    daily_avg = trailing_90d / 90
+    events = result.scalars().all()
 
-    sponsors_result = await db.execute(
-        select(func.sum(Sponsor.annual_spend)).where(Sponsor.is_active == True)
+    total_attendees = sum(e.actual_attendance or e.expected_attendance or 0 for e in events)
+    out_of_town = total_attendees * 0.35
+    visitor_days = out_of_town * 1.8
+    hotel_nights = int(visitor_days)
+    local_spend = visitor_days * 180.0
+    direct_rev = sum(float(e.revenue or 0) for e in events)
+    total_impact = local_spend + direct_rev
+
+    return TourismImpactReport(
+        period=_period_label(start_date, end_date),
+        total_event_attendees=total_attendees,
+        estimated_visitor_days=round(visitor_days, 1),
+        hotel_room_nights=hotel_nights,
+        estimated_local_spend=round(local_spend, 2),
+        direct_revenue=round(direct_rev, 2),
+        total_economic_impact=round(total_impact, 2),
+        generated_at=datetime.utcnow(),
     )
-    annual_sponsorship = float(sponsors_result.scalar() or 0)
-    quarterly_sponsorship = annual_sponsorship / 4
-
-    base_projection = daily_avg * 90 + quarterly_sponsorship
-
-    return [
-        Projection(
-            period="Q2 2026 (Apr–Jun)",
-            projected_revenue=round(base_projection * 1.08, 0),
-            confidence="medium",
-            key_drivers=["Seasonal demand uplift", "Active sponsor ARR", "Tournament pipeline"],
-            risk_factors=["Member churn rate", "Weather-dependent outdoor fields"],
-        ),
-        Projection(
-            period="Q3 2026 (Jul–Sep)",
-            projected_revenue=round(base_projection * 1.22, 0),
-            confidence="medium",
-            key_drivers=["Peak summer camps", "National championship events", "Hotel occupancy"],
-            risk_factors=["Facility capacity constraints", "Staffing during peak"],
-        ),
-    ]

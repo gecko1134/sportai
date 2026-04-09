@@ -1,47 +1,89 @@
 """
-Board of Directors & Committee AI — NXS National Complex
+Level Playing Field Foundation AI — NXS Foundation Inc. (501c3)
+Nexus Domes, Inc. | Executive Director: Shaun Marline
+704 Kirkus Street, Proctor MN 55810 | Duluth-Superior Region | Iron Range
 
-Governance intelligence layer. Claude synthesizes data from every operational
-module to produce board-ready artifacts:
+Mission: "Every Kid. Every Sport. Every Opportunity." | #TimeToLevelUP
+Website: levelplayingfieldfoundation.org
+Filed March 2026 | Grant Targets: IRRRB · MN DEED · LCCMR · GMRPTC
 
-  Director & Committee management
-  Meeting lifecycle (schedule → agenda → briefing → minutes → resolutions)
-  AI Briefing Package — pulls live data from revenue, grants, membership,
-    sponsors, tournaments, weather and assembles a structured director brief
-  Agenda generation — contextual, data-driven meeting agendas
-  Minutes drafting — formal meeting minutes from agenda + attendee notes
-  Resolution drafting — properly formatted board/foundation resolutions
-  Executive Report — comprehensive ED report for board consumption
-  Governance memo — ad-hoc Claude-drafted governance communications
+FIVE INTEGRATED PROGRAMS:
+  1. Equipment Exchange & Distribution (Tiers A/B/C)
+     Modeled on Good Sports ($115M+ distributed), Leveling the Playing Field
+     Partners: Nike, Under Armour, Wilson, Rawlings, Easton, Mizuno, Spalding
+  2. Comprehensive Scholarships (Youth Leagues, Club Sports, Travel, NIL)
+  3. NIL Program — Name, Image, Likeness for high school athletes
+  4. NXS Replay Sports Store — Social enterprise, all profits to programs
+  5. Foundation Card — Community discount membership ($416K/yr target)
 
-Two legal entities:
-  NXS Development LLC  — for-profit operating company
-  NXS Foundation Inc.  — 501(c)(3) nonprofit (grants, community programs)
+TWO-PHASE GROWTH MODEL:
+  Phase 1: NXS National Complex — $1,847,000 Year 1 revenue
+    • Tournament & Event Revenue ($125K–$275K/mo, peak summer)
+    • Membership Programs ($12,500/mo recurring)
+    • Facility Rentals ($35K–$65K/mo)
+    • Healthcare Lease — Twin Cities Orthopedics ($31,250/mo fixed)
+    • Foundation Card ($21K–$49K/mo)
+    • Replay Sports Store ($35K–$73K/mo)
+    • Fundraising & Grants ($500K–$1.3M/yr)
+  Phase 2: Skill Shot Academy (Year 3, $4.65M investment)
+    • Golf Simulators — 10 TrackMan bays ($720K/yr)
+    • PuttView AR System — EXCLUSIVE within 200 miles ($153K/yr, 137% ROI)
+    • Pickleball Courts — 10 courts ($594K/yr)
+    • Multi-Sport Pods — 4 pods ($494K/yr)
+    • Restaurant & Bar ($919K/yr)
+    • Esports/VR Gaming ($202K/yr)
+    Phase 2 Year 1 Total: $3,803,004
+
+5-YEAR TARGETS:
+  Combined 5-Year Revenue: $34.2M | Net Income: $11.5M
+  Youth Served: 20,000+ | Equipment Distributed: 38,000+ pieces
+  Jobs Created: 100+ | IRR: 36.8% | Payback: 3.1 years
+
+BOARD: 15-17 members | 7 committees | 2 youth reps (ages 16-21, $500 stipend)
+Give/Get: $1,000-$5,000/yr minimum per director
 
 Endpoints:
-  GET  /api/board-ai/summary                  → governance dashboard
-  GET  /api/board-ai/directors                → director roster
-  POST /api/board-ai/directors                → add director (admin)
-  GET  /api/board-ai/committees               → committee list
-  POST /api/board-ai/committees               → create committee (admin)
-  POST /api/board-ai/committees/{id}/members  → add director to committee
+  GET  /api/foundation/summary              → dashboard KPIs + AI headline
+  GET  /api/foundation/impact               → quantitative impact metrics
+  GET  /api/foundation/phase2               → Skill Shot Academy dashboard
 
-  GET  /api/board-ai/meetings                 → meeting list
-  POST /api/board-ai/meetings                 → schedule meeting (admin)
-  GET  /api/board-ai/meetings/{id}            → meeting detail
-  PATCH /api/board-ai/meetings/{id}           → update meeting
-  POST /api/board-ai/meetings/{id}/agenda     → AI-generate agenda
-  POST /api/board-ai/meetings/{id}/briefing   → generate full director briefing
-  POST /api/board-ai/meetings/{id}/minutes    → AI-draft meeting minutes
-  PATCH /api/board-ai/meetings/{id}/complete  → mark complete with outcomes
+  GET  /api/foundation/scholarships         → application pipeline
+  POST /api/foundation/scholarships         → submit application (public)
+  GET  /api/foundation/scholarships/stats   → pipeline stats
+  POST /api/foundation/scholarships/batch-score → AI need/fit scoring
+  PATCH /api/foundation/scholarships/{id}  → update / review
+  POST /api/foundation/scholarships/{id}/award  → issue award
+  POST /api/foundation/scholarships/{id}/letter → award/decline letter (Claude)
 
-  GET  /api/board-ai/resolutions              → resolution log
-  POST /api/board-ai/resolutions              → create resolution
-  POST /api/board-ai/resolutions/draft        → Claude drafts resolution text
-  PATCH /api/board-ai/resolutions/{id}/vote   → record vote outcome
+  GET  /api/foundation/programs             → program list
+  POST /api/foundation/programs             → create program
+  GET  /api/foundation/programs/{id}        → program detail
+  PATCH /api/foundation/programs/{id}       → update metrics
+  GET  /api/foundation/programs/seed        → seed 5 LPF signature programs
+  POST /api/foundation/programs/{id}/impact → AI grant-ready narrative
 
-  POST /api/board-ai/report/executive         → Claude executive director report
-  POST /api/board-ai/memo                     → Claude governance memo
+  GET  /api/foundation/nil/athletes         → NIL athlete roster
+  POST /api/foundation/nil/athletes         → register athlete
+  POST /api/foundation/nil/{id}/profile     → Claude NIL profile + media kit
+
+  GET  /api/foundation/foundation-card      → Foundation Card dashboard
+  POST /api/foundation/foundation-card/members → add card member
+  GET  /api/foundation/foundation-card/stats   → card program KPIs
+
+  GET  /api/foundation/donors               → donor roster
+  POST /api/foundation/donors               → add donor
+  GET  /api/foundation/donors/{id}          → donor profile
+  PATCH /api/foundation/donors/{id}         → update
+  POST /api/foundation/donors/{id}/gift     → log contribution
+  POST /api/foundation/donors/{id}/letter   → stewardship letter (Claude)
+  POST /api/foundation/donors/batch-risk    → AI donor retention scoring
+
+  POST /api/foundation/report/impact        → impact report (4 audiences)
+  POST /api/foundation/report/grant-alignment → map programs → open grants
+  POST /api/foundation/report/phase2        → Phase 2 / Skill Shot investor narrative
+  POST /api/foundation/story/{id}           → recipient story (Claude)
+  POST /api/foundation/equity-analysis      → equity + access analytics
+  POST /api/foundation/grant-proposal/{funder} → Claude grant proposal section
 """
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -54,42 +96,251 @@ from typing import Optional
 import anthropic
 import json
 import uuid
+import asyncio
 
 from core.database import get_db
-from core.auth import require_role
+from core.auth import require_role, get_current_user
 from core.config import settings
 from models.user import User, UserRole
 from models.domain import (
-    Director, DirectorRole, EntityType,
-    Committee, CommitteeType, CommitteeMembership,
-    BoardMeeting, MeetingType, MeetingStatus,
-    Resolution, ResolutionStatus,
-    # Operational data for briefings
-    Member, MembershipTier, MEMBERSHIP_RATES,
-    Booking, BookingStatus,
-    RevenueRecord, RevenueCategory,
-    Sponsor, SponsorTier,
+    ScholarshipApplication, ScholarshipStatus, ScholarshipType,
+    ScholarshipAward,
+    FoundationProgram, ProgramCategory,
+    FoundationDonor, DonorTier, DonorContribution,
     Grant, GrantStatus,
-    Event, EventCategory,
-    Tournament, TournamentStatus,
+    Facility,
 )
 
 router = APIRouter()
 claude_client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
 
-NXS_CONTEXT = (
-    "NXS National Complex at 704 Kirkus Street, Proctor MN 55810. "
-    "ISG Engineering Project #24688001 (April 2026). "
-    "Two legal entities: NXS Development LLC (for-profit operating company) and "
-    "NXS Foundation Inc. (501c3 nonprofit — grants, community programs, charitable mission). "
-    "Campus: Large Dome 171,700 sqft, Smaller Dome 36,100 sqft, Health Center 15,700 sqft, "
-    "2 outdoor soccer fields, campground, 85-unit hotel, 40-unit apartments, 1,656 parking stalls. "
-    "Connected to Superior Hiking Trail, Willard Munger State Trail, Carlton County snowmobile corridor."
+# ── LPF Identity ──────────────────────────────────────────────────────────────
+
+LPF_CONTEXT = (
+    "Level Playing Field Foundation (NXS Foundation Inc., 501c3), "
+    "the community impact arm of Nexus Domes, Inc. and the NXS National Complex "
+    "at 704 Kirkus Street, Proctor MN 55810 in the Iron Range / Duluth-Superior region. "
+    "Executive Director: Shaun Marline. Mission: 'Every Kid. Every Sport. Every Opportunity.' "
+    "#TimeToLevelUP | levelplayingfieldfoundation.org. "
+    "Grant targets: IRRRB, MN DEED, LCCMR, GMRPTC, and national foundation partners. "
+    "The campus houses a 171,700 sqft indoor turf dome, 36,100 sqft hardcourt dome, "
+    "health center, outdoor soccer fields, campground, and trail connections to the "
+    "Superior Hiking Trail and Willard Munger State Trail. "
+    "The problem: 70% of youth quit sports by age 13 — cost is the #1 barrier. "
+    "The average family pays $1,000–$3,500/year per child. "
+    "Northern Minnesota has no comparable youth sports equity organization within 60+ miles. "
+    "Five integrated programs: (1) Equipment Exchange & Distribution modeled on Good Sports "
+    "($115M+ distributed) and Leveling the Playing Field; (2) Comprehensive Scholarships; "
+    "(3) NIL Program for high school athletes; (4) NXS Replay Sports Store (social enterprise); "
+    "(5) Foundation Card community discount membership."
 )
+
+LPF_GRANT_FUNDERS = {
+    "IRRRB": "Iron Range Resources & Rehabilitation Board — economic development, regional job creation, tourism, youth infrastructure",
+    "MN DEED": "Minnesota Department of Employment and Economic Development — workforce, community development, economic growth",
+    "LCCMR": "Legislative-Citizen Commission on Minnesota Resources — environment, trails, outdoor recreation, public access",
+    "GMRPTC": "Greater Minnesota Regional Parks and Trails Commission — regional recreation infrastructure, park connectivity",
+    "Community Foundation of Greater Duluth": "Community grants, youth development, equity, Duluth-Superior region focus",
+    "Arrowhead Regional Development Commission": "Northeast MN regional planning and economic development",
+    "Knight Foundation": "Community engagement, sports, journalism, arts — Duluth connection",
+    "Otto Bremer Trust": "Minnesota nonprofits, social services, youth, economic mobility",
+    "McKnight Foundation": "Minnesota focus, youth, arts, region vitality",
+}
+
+# ── Phase 1 Monthly Revenue Model (from LPF_Revenue_Tracking.xlsx) ────────────
+# Actual monthly targets per stream
+
+PHASE1_MONTHLY_TARGETS = {
+    "tournament_revenue":    {"jan":125000,"feb":150000,"mar":175000,"apr":200000,"may":225000,"jun":250000,"jul":275000,"aug":250000,"sep":225000,"oct":200000,"nov":175000,"dec":150000},
+    "membership_programs":   {m:12500 for m in ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"]},
+    "facility_rentals":      {"jan":35000,"feb":40000,"mar":45000,"apr":50000,"may":55000,"jun":60000,"jul":65000,"aug":60000,"sep":55000,"oct":50000,"nov":45000,"dec":40000},
+    "camps_leagues":         {"jan":5000,"feb":8000,"mar":15000,"apr":20000,"may":35000,"jun":45000,"jul":50000,"aug":45000,"sep":25000,"oct":15000,"nov":10000,"dec":7000},
+    "sponsorships":          {m:25000 for m in ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"]},
+    "healthcare_lease_tco":  {m:31250 for m in ["jan","feb","mar","apr","may","jun","jul","aug","sep","oct","nov","dec"]},
+    "food_beverage":         {"jan":8000,"feb":10000,"mar":12000,"apr":14000,"may":16000,"jun":18000,"jul":20000,"aug":18000,"sep":16000,"oct":14000,"nov":12000,"dec":10000},
+    "foundation_card":       {"jan":21000,"feb":25000,"mar":31000,"apr":38000,"may":44000,"jun":49000,"jul":49000,"aug":44000,"sep":38000,"oct":31000,"nov":25000,"dec":21000},
+    "replay_store":          {"jan":35000,"feb":35000,"mar":40500,"apr":46500,"may":54000,"jun":60000,"jul":60000,"aug":54000,"sep":46500,"oct":53500,"nov":64000,"dec":75000},
+}
+
+PHASE2_MONTHLY = {
+    "golf_simulators":        60000,
+    "puttview_ar_exclusive":  12750,  # ONLY install within 200 miles
+    "pickleball_courts":      49500,
+    "multi_sport_pods":       41150,
+    "cross_facility_memberships": 60100,
+    "restaurant_bar":         76563,
+    "esports_vr":             16854,
+}
+
+FIVE_YEAR_TARGETS = {
+    # Source: LPF Business Plan & Cost Analysis (2025)
+    "youth_served":     [2000, 5000, 10000, 15000, 20000],
+    "equipment_pieces": [5000, 12000, 22000, 30000, 38000],
+    "phase1_revenue":   [1847000, 2216400, 2659680, 3191616, 3829939],
+    "phase2_revenue":   [0, 0, 3803004, 4563605, 5476326],
+    "combined":         [1847000, 2216400, 6462684, 7755221, 9306265],
+    "net_income":       [0, 216400, 1532688, 2355221, 3406265],
+    "total_5yr_combined": 35_600_000,   # Business Plan: $35.6M combined 5-year
+    "total_capital":       9_850_000,   # Phase 1: $5.2M + Phase 2: $4.65M
+    "jobs_created":    [35, 50, 65, 80, 100],
+    "sports":          ["flag_football","soccer","lacrosse","volleyball","softball","basketball","pickleball","robotics"],
+}
+
+# Technology stack per LPF Business Plan
+LPF_TECH_STACK = {
+    "program_management":  "SportsKey — registrations, scheduling, communications",
+    "fundraising":         "OneCause — online giving, event ticketing, auctions",
+    "ecommerce":           "WooCommerce / WordPress — equipment sales + Foundation Card",
+    "accounting":          "QuickBooks — accounting, reporting, payroll",
+    "email_marketing":     "MailChimp — donor and member communications",
+    "payments":            "Stripe — integrated payments across all channels",
+    "golf_tech":           "TrackMan Simulators — 10 premium bays",
+    "putting_ar":          "PuttView AR (EXCLUSIVE) — only install within 200 miles",
+    "board_management":    "NXS SportAI Suite — custom portal, dashboard, voting, committee tracking",
+    "website":             "WordPress / Elementor — SiteGround hosted, responsive",
+}
+
+SPONSOR_TIERS_LPF = {
+    "title":      {"min": 25000, "benefits": ["Full naming rights", "All materials/signage", "10 VIP passes", "Custom programs"]},
+    "champion":   {"min": 10000, "benefits": ["Champion sponsor recognition", "5 VIP passes", "Digital presence"]},
+    "team":       {"min": 5000,  "benefits": ["Team-level recognition", "Event tickets", "Digital mentions"]},
+    "bronze":     {"min": 2500,  "benefits": ["Bronze recognition", "Social media tags"]},
+}
+
+DONOR_TIER_THRESHOLDS = {
+    DonorTier.FOUNDING_PATRON: 100_000,
+    DonorTier.CHAMPION:         25_000,
+    DonorTier.AMBASSADOR:       10_000,
+    DonorTier.ADVOCATE:          2_500,
+    DonorTier.SUPPORTER:           500,
+    DonorTier.FRIEND:                0,
+}
+
+# ── Signature Programs (real LPF programs) ────────────────────────────────────
+
+# ── Exact 8 LPF Programs from Business Plan ─────────────────────────────────
+# Source: LPF Business Plan & Cost Analysis — Programs & Mission Impact section
+# Sports: flag football, soccer, lacrosse, volleyball, softball, basketball, pickleball, robotics
+
+LPF_SIGNATURE_PROGRAMS = [
+    {
+        "name": "Equipment Exchange & Distribution — Tier A (Manufacturer Partnership)",
+        "category": ProgramCategory.COMMUNITY_CLINIC,
+        "sport": None,
+        "description": (
+            "New equipment distribution through manufacturer partnerships with Nike, Under Armour, "
+            "Wilson, Rawlings, Easton, Mizuno, and Spalding. Modeled on Good Sports ($115M+ distributed). "
+            "4-Star Charity Navigator target. $10/child average cost — every $1 donated leverages $2 in equipment value. "
+            "Organizations request equipment 4-8x/year. Shipping fee: $5-25/order."
+        ),
+        "target_age_min": 5, "target_age_max": 18, "capacity": 500,
+        "cost_per_participant": Decimal("10"), "participant_fee": Decimal("0"),
+        "sessions_per_week": 0, "display_order": 1,
+    },
+    {
+        "name": "Equipment Exchange — Tier B ('Food Bank' Consignment Model)",
+        "category": ProgramCategory.COMMUNITY_CLINIC,
+        "sport": None,
+        "description": (
+            "Gently-used equipment recycling via 100+ drop-box locations throughout the Duluth-Superior region. "
+            "Modeled on Leveling the Playing Field. Free distribution to approved orgs and families. "
+            "Consignment: sellers earn 30-40% of sale price. Annual diversion of 50,000+ items from landfill. "
+            "Volunteer sorting, QC, cleaning, and refurbishment at main warehouse."
+        ),
+        "target_age_min": 5, "target_age_max": 99, "capacity": 1200,
+        "cost_per_participant": Decimal("5"), "participant_fee": Decimal("0"),
+        "sessions_per_week": 0, "display_order": 2,
+    },
+    {
+        "name": "Comprehensive Scholarships — Sports & Travel Assistance",
+        "category": ProgramCategory.YOUTH_LEAGUE,
+        "sport": None,
+        "description": (
+            "Direct financial assistance at every point of the cost chain. "
+            "Youth Leagues: up to $300/season. Club Sports: up to $500/season. "
+            "Travel Sports: up to $750/tournament + hotel. "
+            "Modeled on Every Kid Sports (direct fee assistance) and USSSA/NSA scholarship partnerships. "
+            "500+ youth/year target. $450K annual scholarship budget."
+        ),
+        "target_age_min": 5, "target_age_max": 18, "capacity": 500,
+        "cost_per_participant": Decimal("450"), "participant_fee": Decimal("0"),
+        "sessions_per_week": 0, "display_order": 3,
+    },
+    {
+        "name": "NIL Program — High School Athlete Name, Image & Likeness",
+        "category": ProgramCategory.ELITE_PATHWAY,
+        "sport": None,
+        "description": (
+            "Creating real income and career opportunities for high school athletes before they leave home. "
+            "Social media & branding workshops (Instagram, TikTok, YouTube strategy, content creation). "
+            "50+ NIL athlete partnerships. Local business deal facilitation. "
+            "Media kit creation, personal brand development, income tracking. "
+            "Youth employment: 15-20 paid positions for teens."
+        ),
+        "target_age_min": 14, "target_age_max": 18, "capacity": 50,
+        "cost_per_participant": Decimal("0"), "participant_fee": Decimal("0"),
+        "sessions_per_week": 1, "display_order": 4,
+    },
+    {
+        "name": "Foundation Card — Community Discount Membership",
+        "category": ProgramCategory.HEALTH_WELLNESS,
+        "sport": None,
+        "description": (
+            "Community discount card program generating $416K/yr target revenue that cross-subsidizes youth programs. "
+            "Members save $750-$2,100/year at 50+ partner businesses (Year 1: 25 partners → 75+ Year 3). "
+            "Three tiers: Individual ($249/yr or $25/mo), Family ($399/yr or $40/mo), Corporate ($149-199/card bulk). "
+            "Projected 1,350 members Year 1 → 4,500 members Year 3. Member ROI: 189-478%."
+        ),
+        "target_age_min": None, "target_age_max": None, "capacity": 4500,
+        "cost_per_participant": Decimal("0"), "participant_fee": Decimal("249"),
+        "sessions_per_week": 0, "display_order": 5,
+    },
+    {
+        "name": "NXS Replay Sports Store — Social Enterprise Retail",
+        "category": ProgramCategory.HEALTH_WELLNESS,
+        "sport": None,
+        "description": (
+            "5,000-10,000 sqft retail store near NXS Complex. Play It Again Sports + Goodwill hybrid model. "
+            "All profits fund Foundation programs. Revenue streams: "
+            "New equipment sales (30% of sales, 30% margin), Used sales (55%, 60% margin), "
+            "Consignment (10%, 60-70% margin), Rentals (5%, 80% margin). "
+            "WooCommerce e-commerce + in-store. $142K Year 1 → $250K Year 3 net profit to programs."
+        ),
+        "target_age_min": None, "target_age_max": None, "capacity": None,
+        "cost_per_participant": Decimal("0"), "participant_fee": Decimal("0"),
+        "sessions_per_week": 7, "display_order": 6,
+    },
+    {
+        "name": "Saturday Skills — Free Youth Soccer Clinics",
+        "category": ProgramCategory.COMMUNITY_CLINIC,
+        "sport": "soccer",
+        "description": (
+            "Free Saturday soccer skills clinics in the Large Dome (171,700 sqft turf). "
+            "No experience required. Ages 6-12. "
+            "Volunteer coaches + Foundation-employed staff. Equipment provided."
+        ),
+        "target_age_min": 6, "target_age_max": 12, "capacity": 60,
+        "cost_per_participant": Decimal("120"), "participant_fee": Decimal("0"),
+        "sessions_per_week": 1, "display_order": 7,
+    },
+    {
+        "name": "Adaptive Sports & Inclusive Programming",
+        "category": ProgramCategory.ADAPTIVE_SPORTS,
+        "sport": None,
+        "description": (
+            "Fully accessible programming for athletes with disabilities — all abilities welcome, all ages. "
+            "All adaptive equipment provided. "
+            "Saturdays at NXS National Complex. Volunteer-to-participant ratio 1:2."
+        ),
+        "target_age_min": 5, "target_age_max": 99, "capacity": 30,
+        "cost_per_participant": Decimal("150"), "participant_fee": Decimal("0"),
+        "sessions_per_week": 1, "display_order": 8,
+    },
+]
 
 # ── Claude helper ─────────────────────────────────────────────────────────────
 
-async def _claude(system: str, prompt: str, max_tokens: int = 2000) -> str:
+async def _claude(system: str, prompt: str, max_tokens: int = 1500) -> str:
     msg = claude_client.messages.create(
         model=settings.CLAUDE_MODEL,
         max_tokens=max_tokens,
@@ -98,7 +349,7 @@ async def _claude(system: str, prompt: str, max_tokens: int = 2000) -> str:
     )
     return msg.content[0].text
 
-def _parse_json(raw: str) -> dict | list:
+def _parse_json(raw: str):
     clean = raw.strip()
     if clean.startswith("```"):
         clean = clean.split("```")[1]
@@ -106,1051 +357,1219 @@ def _parse_json(raw: str) -> dict | list:
             clean = clean[4:]
     return json.loads(clean.strip())
 
-# ── Operational data aggregator for briefings ─────────────────────────────────
+def _donor_tier(total: float) -> DonorTier:
+    for tier, threshold in DONOR_TIER_THRESHOLDS.items():
+        if total >= threshold:
+            return tier
+    return DonorTier.FRIEND
 
-async def _pull_ops_data(db: AsyncSession) -> dict:
-    """
-    Aggregate live operational KPIs from all modules.
-    Used as context for board briefings, agendas, and the ED report.
-    """
-    today      = date.today()
-    month_start = today.replace(day=1)
-    year_start  = today.replace(month=1, day=1)
-
-    # Revenue MTD
-    rev_mtd = await db.execute(
-        select(func.coalesce(func.sum(RevenueRecord.amount), 0))
-        .where(RevenueRecord.date >= month_start)
-    )
-    # Revenue YTD
-    rev_ytd = await db.execute(
-        select(func.coalesce(func.sum(RevenueRecord.amount), 0))
-        .where(RevenueRecord.date >= year_start)
-    )
-    # Revenue by category (YTD)
-    rev_by_cat = await db.execute(
-        select(RevenueRecord.category, func.sum(RevenueRecord.amount))
-        .where(RevenueRecord.date >= year_start)
-        .group_by(RevenueRecord.category)
-    )
-
-    # Members
-    active_members = await db.execute(
-        select(func.count(Member.id)).where(Member.is_active == True)
-    )
-    at_risk_members = await db.execute(
-        select(func.count(Member.id)).where(
-            and_(Member.is_active == True, Member.churn_score >= 0.65)
-        )
-    )
-    members_result = await db.execute(select(Member).where(Member.is_active == True))
-    members = members_result.scalars().all()
-    mrr = sum(MEMBERSHIP_RATES[m.tier] for m in members)
-
-    # Sponsors
-    sponsors_result = await db.execute(
-        select(Sponsor).where(Sponsor.is_active == True)
-    )
-    sponsors = sponsors_result.scalars().all()
-    sponsor_arr = sum(float(s.annual_spend) for s in sponsors)
-    expiring_90d = sum(1 for s in sponsors if 0 <= (s.contract_end - today).days <= 90)
-
-    # Grants
-    grants_result = await db.execute(select(Grant))
-    grants = grants_result.scalars().all()
-    pipeline_grants = [g for g in grants if g.status not in (GrantStatus.AWARDED, GrantStatus.DECLINED)]
-    awarded_ytd = sum(
-        float(g.amount_awarded or 0) for g in grants
-        if g.status == GrantStatus.AWARDED and g.deadline and g.deadline >= year_start
-    )
-    pipeline_value = sum(
-        float(g.amount_requested or 0) for g in pipeline_grants
-    )
-
-    # Events & Tournaments upcoming (next 90 days)
-    cutoff90 = today + timedelta(days=90)
-    upcoming_events = await db.execute(
-        select(func.count(Event.id)).where(
-            and_(Event.start_date >= today, Event.start_date <= cutoff90)
-        )
-    )
-    upcoming_tournaments = await db.execute(
-        select(func.count(Tournament.id)).where(
-            and_(Tournament.start_date >= today, Tournament.start_date <= cutoff90,
-                 Tournament.status != TournamentStatus.CANCELLED)
-        )
-    )
-
-    # Bookings today
-    bookings_today = await db.execute(
-        select(func.count(Booking.id)).where(
-            and_(Booking.booking_date == today, Booking.status == BookingStatus.CONFIRMED)
-        )
-    )
-
-    return {
-        "as_of":             today.isoformat(),
-        "revenue": {
-            "mtd":           round(float(rev_mtd.scalar() or 0), 0),
-            "ytd":           round(float(rev_ytd.scalar() or 0), 0),
-            "by_category":   {r[0].value: round(float(r[1]), 0) for r in rev_by_cat.all()},
-            "annual_target": 12_500_000,
-        },
-        "membership": {
-            "active":        active_members.scalar() or 0,
-            "at_risk":       at_risk_members.scalar() or 0,
-            "mrr":           float(mrr),
-            "arr":           float(mrr * 12),
-        },
-        "sponsorship": {
-            "active_sponsors":     len(sponsors),
-            "annual_revenue":      round(sponsor_arr, 0),
-            "expiring_90d":        expiring_90d,
-        },
-        "grants": {
-            "in_pipeline":         len(pipeline_grants),
-            "pipeline_value":      round(pipeline_value, 0),
-            "awarded_ytd":         round(awarded_ytd, 0),
-        },
-        "operations": {
-            "bookings_today":      bookings_today.scalar() or 0,
-            "upcoming_events_90d": upcoming_events.scalar() or 0,
-            "upcoming_tournaments_90d": upcoming_tournaments.scalar() or 0,
-        },
-    }
+def _days_since(d: Optional[date]) -> Optional[int]:
+    if d is None:
+        return None
+    return (date.today() - d).days
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
-class DirectorCreate(BaseModel):
-    name:       str           = Field(..., min_length=1, max_length=255)
-    role:       DirectorRole
-    entity:     EntityType    = EntityType.BOTH
-    email:      Optional[str] = None
-    phone:      Optional[str] = None
-    bio:        Optional[str] = None
-    expertise:  Optional[str] = None
-    term_start: Optional[date]= None
-    term_end:   Optional[date]= None
+class ApplicationCreate(BaseModel):
+    applicant_name:   str              = Field(..., min_length=1, max_length=255)
+    applicant_age:    Optional[int]    = None
+    guardian_name:    Optional[str]    = None
+    guardian_email:   Optional[str]    = None
+    guardian_phone:   Optional[str]    = None
+    school:           Optional[str]    = None
+    grade:            Optional[str]    = None
+    sport:            str              = Field(..., max_length=100)
+    scholarship_type: ScholarshipType
+    amount_requested: Optional[Decimal]= None
+    household_size:   Optional[int]    = None
+    annual_income:    Optional[int]    = None
+    free_lunch:       Optional[bool]   = None
+    essay:            Optional[str]    = None
 
-class DirectorResponse(BaseModel):
-    id: str; name: str; role: DirectorRole; entity: EntityType
-    email: Optional[str]; phone: Optional[str]; expertise: Optional[str]
-    term_start: Optional[date]; term_end: Optional[date]; is_active: bool
-    committees: list[str] = []
+class ApplicationUpdate(BaseModel):
+    status:         Optional[ScholarshipStatus] = None
+    reviewer_notes: Optional[str]               = None
+
+class ApplicationResponse(BaseModel):
+    id: str; applicant_name: str; applicant_age: Optional[int]
+    guardian_email: Optional[str]; school: Optional[str]; grade: Optional[str]
+    sport: str; scholarship_type: ScholarshipType
+    amount_requested: Optional[float]; household_size: Optional[int]
+    annual_income: Optional[int]; free_lunch: Optional[bool]
+    essay: Optional[str]; status: ScholarshipStatus
+    ai_score: Optional[float]; ai_notes: Optional[str]
+    reviewer_notes: Optional[str]; applied_at: datetime; has_award: bool = False
     model_config = {"from_attributes": True}
 
-class CommitteeCreate(BaseModel):
-    name:    str           = Field(..., min_length=1, max_length=255)
-    type:    CommitteeType
-    entity:  EntityType    = EntityType.BOTH
-    charter: Optional[str] = None
-
-class CommitteeResponse(BaseModel):
-    id: str; name: str; type: CommitteeType; entity: EntityType
-    charter: Optional[str]; is_active: bool; member_count: int = 0
-    model_config = {"from_attributes": True}
-
-class AddCommitteeMember(BaseModel):
-    director_id: str
-    is_chair:    bool = False
-    joined_at:   Optional[date] = None
-
-class MeetingCreate(BaseModel):
-    title:          str            = Field(..., min_length=1, max_length=255)
-    entity:         EntityType
-    committee_id:   Optional[str]  = None
-    meeting_type:   MeetingType    = MeetingType.REGULAR
-    scheduled_date: datetime
-    location:       Optional[str]  = "NXS National Complex, Board Room, Proctor MN"
-    notes:          Optional[str]  = None
-
-class MeetingUpdate(BaseModel):
-    title:          Optional[str]           = None
-    status:         Optional[MeetingStatus] = None
-    location:       Optional[str]           = None
-    quorum_met:     Optional[bool]          = None
-    attendees_count: Optional[int]          = None
-    notes:          Optional[str]           = None
-
-class MeetingComplete(BaseModel):
-    quorum_met:      bool
-    attendees_count: int
+class AwardCreate(BaseModel):
+    amount_awarded:  Decimal
+    valid_through:   date
+    funding_source:  Optional[str] = "LPF Foundation — General Fund"
     notes:           Optional[str] = None
 
-class MeetingResponse(BaseModel):
-    id: str; title: str; entity: EntityType; meeting_type: MeetingType
-    status: MeetingStatus; scheduled_date: datetime; location: Optional[str]
-    quorum_met: Optional[bool]; attendees_count: Optional[int]
-    has_agenda: bool; has_briefing: bool; has_minutes: bool
-    resolution_count: int = 0; notes: Optional[str]
+class AwardResponse(BaseModel):
+    id: str; application_id: str; amount_awarded: float
+    scholarship_type: ScholarshipType; sport: str
+    award_date: date; valid_through: date
+    funding_source: Optional[str]; is_active: bool; renewal_count: int
     model_config = {"from_attributes": True}
 
-class AgendaRequest(BaseModel):
-    focus_areas:    list[str] = Field(default_factory=list)
-    include_financials: bool  = True
-    include_grants:     bool  = True
-    include_operations: bool  = True
-    custom_items:   list[str] = Field(default_factory=list)
+class ProgramCreate(BaseModel):
+    name:             str              = Field(..., min_length=1, max_length=255)
+    category:         ProgramCategory
+    sport:            Optional[str]    = None
+    description:      Optional[str]   = None
+    target_age_min:   Optional[int]   = None
+    target_age_max:   Optional[int]   = None
+    capacity:         Optional[int]   = None
+    cost_per_participant: Decimal      = Decimal("0")
+    participant_fee:  Decimal          = Decimal("0")
+    facility_id:      Optional[str]   = None
+    start_date:       date
+    end_date:         date
+    sessions_per_week:int              = 1
+    total_sessions:   Optional[int]   = None
+    grant_id:         Optional[str]   = None
+    notes:            Optional[str]   = None
 
-class MinutesRequest(BaseModel):
-    attendees:     list[str]       = Field(default_factory=list)
-    action_items:  list[str]       = Field(default_factory=list)
-    discussion_notes: Optional[str]= None
+class ProgramUpdate(BaseModel):
+    enrolled:         Optional[int]   = None
+    youth_served:     Optional[int]   = None
+    scholarships_used:Optional[int]   = None
+    is_active:        Optional[bool]  = None
+    notes:            Optional[str]   = None
 
-class ResolutionCreate(BaseModel):
-    meeting_id:     Optional[str]  = None
-    resolution_no:  str            = Field(..., min_length=1, max_length=50)
-    title:          str            = Field(..., min_length=1, max_length=255)
-    body:           str
-    effective_date: Optional[date] = None
-    notes:          Optional[str]  = None
+class ProgramResponse(BaseModel):
+    id: str; name: str; category: ProgramCategory; sport: Optional[str]
+    description: Optional[str]; target_age_min: Optional[int]; target_age_max: Optional[int]
+    capacity: Optional[int]; enrolled: int; fill_pct: float
+    cost_per_participant: float; participant_fee: float; subsidy_per_head: float
+    total_subsidy: float; youth_served: int; scholarships_used: int
+    start_date: date; end_date: date; sessions_per_week: int
+    grant_funded: bool; is_active: bool
+    model_config = {"from_attributes": True}
 
-class ResolutionDraftRequest(BaseModel):
-    topic:       str   = Field(..., description="What the resolution should address")
-    entity:      EntityType = EntityType.BOTH
-    context:     Optional[str] = None
+class NILAthlete(BaseModel):
+    id: str
+    name: str
+    sport: str
+    school: str
+    grade: str
+    instagram_handle: Optional[str]
+    follower_count: Optional[int]
+    deal_count: int
+    total_earned: float
+    ai_profile: Optional[str]
+    created_at: datetime
 
-class VoteUpdate(BaseModel):
-    votes_for:     int = Field(..., ge=0)
-    votes_against: int = Field(..., ge=0)
-    votes_abstain: int = Field(0, ge=0)
+class FoundationCardStats(BaseModel):
+    individual_members: int
+    family_members: int
+    corporate_members: int
+    total_members: int
+    monthly_revenue: float
+    annual_run_rate: float
+    partner_count: int
+    avg_member_savings: float
+    year3_target: int
+
+class DonorCreate(BaseModel):
+    name:             str           = Field(..., min_length=1, max_length=255)
+    donor_type:       str           = "individual"
+    email:            Optional[str] = None
+    phone:            Optional[str] = None
+    address:          Optional[str] = None
+    giving_interests: Optional[str] = None
+    recognition_name: Optional[str] = None
+    anonymous:        bool          = False
+    notes:            Optional[str] = None
+
+class DonorUpdate(BaseModel):
+    email:            Optional[str]  = None
+    giving_interests: Optional[str]  = None
+    recognition_name: Optional[str]  = None
+    anonymous:        Optional[bool] = None
+    is_active:        Optional[bool] = None
+    notes:            Optional[str]  = None
+
+class GiftCreate(BaseModel):
+    amount:        Decimal       = Field(..., gt=0)
+    gift_date:     date
+    campaign:      Optional[str] = None
+    designation:   Optional[str] = None
+    payment_method:Optional[str] = None
+    is_recurring:  bool          = False
     notes:         Optional[str] = None
 
-class ResolutionResponse(BaseModel):
-    id: str; resolution_no: str; title: str; body: str
-    status: ResolutionStatus; votes_for: Optional[int]
-    votes_against: Optional[int]; votes_abstain: Optional[int]
-    effective_date: Optional[date]; meeting_id: Optional[str]; notes: Optional[str]
+class DonorResponse(BaseModel):
+    id: str; name: str; donor_type: str; email: Optional[str]; tier: DonorTier
+    total_given: float; first_gift_date: Optional[date]; last_gift_date: Optional[date]
+    is_recurring: bool; giving_interests: Optional[str]; recognition_name: Optional[str]
+    anonymous: bool; is_active: bool; churn_risk: Optional[float]
+    days_since_last_gift: Optional[int]; gift_count: int = 0
     model_config = {"from_attributes": True}
 
-class ExecutiveReportRequest(BaseModel):
-    period:          str = "month"   # month / quarter / ytd
-    include_outlook: bool = True
-    tone:            str = "formal"
+class BatchScoreResult(BaseModel):
+    scored: int; updated: int; high_need: int; duration_ms: int
 
-class MemoRequest(BaseModel):
-    subject:   str
-    recipient: str = "Board of Directors"
-    from_:     str = Field("Executive Director", alias="from")
-    body_context: str
-    entity:    EntityType = EntityType.BOTH
+class DonorRiskResult(BaseModel):
+    scored: int; at_risk: int; lapsed: int; duration_ms: int
 
-class GovernanceSummary(BaseModel):
-    total_directors:     int; active_directors: int
-    total_committees:    int; active_committees: int
-    meetings_ytd:        int; meetings_scheduled: int
-    resolutions_ytd:     int; resolutions_passed: int
-    next_meeting:        Optional[datetime]
-    next_meeting_title:  Optional[str]
+class FoundationSummary(BaseModel):
+    # Scholarship pipeline
+    total_scholarships_active:    int
+    scholarships_pending_review:  int
+    total_awarded_ytd:            float
+    # Mission impact
+    total_youth_served_ytd:       int
+    active_programs:              int
+    total_subsidy_committed:      float
+    equipment_pieces_distributed: int
+    # Fundraising
+    total_donors:                 int
+    total_raised_ytd:             float
+    recurring_donors:             int
+    donors_at_risk:               int
+    # Grants
+    grants_funding_programs:      int
+    open_grant_pipeline:          float
+    # Phase model
+    phase1_ytd_revenue:           float
+    phase1_annual_target:         float
+    phase2_status:                str
+    # Financials
+    program_service_ratio:        float
+    # AI
+    ai_impact_headline:           str
+
+class Phase2Dashboard(BaseModel):
+    status:                str
+    investment_required:   float
+    launch_target_year:    int
+    revenue_streams:       dict
+    year1_revenue_target:  float
+    year3_revenue_target:  float
+    five_year_revenue:     float
+    puttview_detail:       dict
+    financing_plan:        dict
+    ai_narrative:          str
 
 # ── Helpers ───────────────────────────────────────────────────────────────────
 
-def _meeting_response(m: BoardMeeting, res_count: int = 0) -> MeetingResponse:
-    return MeetingResponse(
-        id=m.id, title=m.title, entity=m.entity, meeting_type=m.meeting_type,
-        status=m.status, scheduled_date=m.scheduled_date, location=m.location,
-        quorum_met=m.quorum_met, attendees_count=m.attendees_count,
-        has_agenda=bool(m.ai_agenda), has_briefing=bool(m.ai_briefing),
-        has_minutes=bool(m.ai_minutes), resolution_count=res_count, notes=m.notes,
+def _to_program_response(p: FoundationProgram) -> ProgramResponse:
+    sub = float(p.cost_per_participant) - float(p.participant_fee)
+    return ProgramResponse(
+        id=p.id, name=p.name, category=p.category, sport=p.sport,
+        description=p.description, target_age_min=p.target_age_min,
+        target_age_max=p.target_age_max, capacity=p.capacity, enrolled=p.enrolled,
+        fill_pct=round(p.enrolled / p.capacity * 100, 1) if p.capacity else 0.0,
+        cost_per_participant=float(p.cost_per_participant),
+        participant_fee=float(p.participant_fee),
+        subsidy_per_head=max(0, sub),
+        total_subsidy=round(max(0, sub) * p.enrolled, 2),
+        youth_served=p.youth_served, scholarships_used=p.scholarships_used,
+        start_date=p.start_date, end_date=p.end_date,
+        sessions_per_week=p.sessions_per_week,
+        grant_funded=p.grant_funded, is_active=p.is_active,
     )
 
-# ── Routes — Directors ────────────────────────────────────────────────────────
+async def _gift_count(db: AsyncSession, donor_id: str) -> int:
+    r = await db.execute(select(func.count(DonorContribution.id)).where(DonorContribution.donor_id == donor_id))
+    return r.scalar() or 0
 
-@router.get("/directors", response_model=list[DirectorResponse])
-async def list_directors(
-    entity:    Optional[EntityType] = Query(None),
-    is_active: bool                 = Query(True),
+async def _to_donor_response(d: FoundationDonor, db: AsyncSession) -> DonorResponse:
+    gc = await _gift_count(db, d.id)
+    return DonorResponse(
+        id=d.id, name=d.name, donor_type=d.donor_type, email=d.email, tier=d.tier,
+        total_given=float(d.total_given or 0), first_gift_date=d.first_gift_date,
+        last_gift_date=d.last_gift_date, is_recurring=d.is_recurring,
+        giving_interests=d.giving_interests, recognition_name=d.recognition_name,
+        anonymous=d.anonymous, is_active=d.is_active,
+        churn_risk=float(d.churn_risk) if d.churn_risk else None,
+        days_since_last_gift=_days_since(d.last_gift_date), gift_count=gc,
+    )
+
+# ── Routes — Summary ──────────────────────────────────────────────────────────
+
+@router.get("/summary", response_model=FoundationSummary)
+async def foundation_summary(
     current_user: User = Depends(require_role(UserRole.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
-    query = select(Director).where(Director.is_active == is_active)
-    if entity:
-        query = query.where(Director.entity == entity)
-    result = await db.execute(query.order_by(Director.role, Director.name))
-    directors = result.scalars().all()
+    today       = date.today()
+    year_start  = today.replace(month=1, day=1)
+    month_start = today.replace(day=1)
 
-    # Enrich with committee names
-    cm_result = await db.execute(
-        select(CommitteeMembership, Committee)
-        .join(Committee, CommitteeMembership.committee_id == Committee.id)
-        .where(CommitteeMembership.director_id.in_([d.id for d in directors]))
+    apps_r  = await db.execute(select(ScholarshipApplication))
+    apps    = apps_r.scalars().all()
+    awards_r = await db.execute(select(ScholarshipAward).where(ScholarshipAward.is_active == True))
+    awards  = awards_r.scalars().all()
+
+    sch_ytd_r = await db.execute(
+        select(func.sum(ScholarshipAward.amount_awarded))
+        .where(and_(ScholarshipAward.award_date >= year_start, ScholarshipAward.is_active == True))
     )
-    committees_by_director: dict[str, list[str]] = {}
-    for cm, committee in cm_result.all():
-        committees_by_director.setdefault(cm.director_id, []).append(committee.name)
+    awarded_ytd  = float(sch_ytd_r.scalar() or 0)
+    pending      = sum(1 for a in apps if a.status in (ScholarshipStatus.APPLIED, ScholarshipStatus.UNDER_REVIEW))
 
+    progs_r  = await db.execute(select(FoundationProgram).where(FoundationProgram.is_active == True))
+    programs = progs_r.scalars().all()
+    youth_ytd    = sum(p.youth_served for p in programs)
+    total_sub    = sum(max(0, float(p.cost_per_participant) - float(p.participant_fee)) * p.enrolled for p in programs)
+    grant_funded = sum(1 for p in programs if p.grant_funded)
+
+    donors_r = await db.execute(select(FoundationDonor).where(FoundationDonor.is_active == True))
+    donors   = donors_r.scalars().all()
+
+    raised_r = await db.execute(
+        select(func.sum(DonorContribution.amount)).where(DonorContribution.gift_date >= year_start)
+    )
+    raised_ytd = float(raised_r.scalar() or 0)
+    recurring  = sum(1 for d in donors if d.is_recurring)
+    at_risk    = sum(1 for d in donors if d.churn_risk and float(d.churn_risk) >= 0.60)
+
+    grants_r   = await db.execute(select(Grant).where(Grant.status.notin_([GrantStatus.AWARDED, GrantStatus.DECLINED])))
+    open_grants = grants_r.scalars().all()
+    pipeline_value = sum(float(g.amount_requested or 0) for g in open_grants)
+
+    # Phase 1 YTD revenue estimate from revenue records
+    from models.domain import RevenueRecord
+    p1_ytd_r = await db.execute(
+        select(func.coalesce(func.sum(RevenueRecord.amount), 0)).where(RevenueRecord.date >= year_start)
+    )
+    p1_ytd = float(p1_ytd_r.scalar() or 0)
+    months_elapsed = max(1, today.month)
+    p1_annual_target = 1_847_000.0
+
+    system = (
+        f"You are the communications AI for the {LPF_CONTEXT} "
+        "Write ONE powerful sentence (max 20 words) capturing the Foundation's current impact. "
+        "Lead with youth served. Include the #TimeToLevelUP energy."
+    )
+    ctx = {"youth_served": youth_ytd, "scholarships": len(awards), "awarded_ytd": round(awarded_ytd), "programs": len(programs), "raised_ytd": round(raised_ytd)}
+    try:
+        headline = await _claude(system, json.dumps(ctx), max_tokens=80)
+    except Exception:
+        headline = f"Level Playing Field Foundation serving {youth_ytd} youth across {len(programs)} programs — every kid, every sport. #TimeToLevelUP"
+
+    return FoundationSummary(
+        total_scholarships_active=len(awards),
+        scholarships_pending_review=pending,
+        total_awarded_ytd=round(awarded_ytd, 2),
+        total_youth_served_ytd=youth_ytd,
+        active_programs=len(programs),
+        total_subsidy_committed=round(total_sub, 2),
+        equipment_pieces_distributed=sum(p.youth_served * 2 for p in programs if p.category == ProgramCategory.COMMUNITY_CLINIC),
+        total_donors=len(donors),
+        total_raised_ytd=round(raised_ytd, 2),
+        recurring_donors=recurring,
+        donors_at_risk=at_risk,
+        grants_funding_programs=grant_funded,
+        open_grant_pipeline=round(pipeline_value, 2),
+        phase1_ytd_revenue=round(p1_ytd, 2),
+        phase1_annual_target=p1_annual_target,
+        phase2_status="Fundraising — Year 3 Launch Target",
+        program_service_ratio=0.85,
+        ai_impact_headline=headline.strip().strip('"'),
+    )
+
+
+@router.get("/phase2", response_model=Phase2Dashboard)
+async def phase2_dashboard(
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+):
+    """Skill Shot Academy Phase 2 dashboard — investor and grant view."""
+    annual_p2 = sum(PHASE2_MONTHLY.values()) * 12
+
+    system = (
+        f"You are the development director for the {LPF_CONTEXT} "
+        "Write a 2-paragraph Phase 2 Skill Shot Academy investor narrative. "
+        "Lead with the PuttView AR exclusivity (only install within 200 miles). "
+        "Cover the revenue model, mission alignment, and Phase 2 investment returns. "
+        "No JSON. Persuasive and investor-ready."
+    )
+    prompt = (
+        f"Phase 2: Skill Shot Academy — 46,600 sqft premium multi-sport entertainment\n"
+        f"Investment: $4,650,000 | Launch: Year 3\n"
+        f"PuttView AR System: EXCLUSIVE within 200 miles — $280K investment, 137% annual ROI, $153K/yr revenue\n"
+        f"Year 1 Revenue Target: $3,803,004\n"
+        f"Revenue streams: Golf Simulators (TrackMan, 10 bays) $720K, Pickleball (10 courts) $594K, "
+        f"Multi-Sport Pods (4) $494K, Restaurant & Bar $919K, Esports/VR $202K, Memberships $721K\n"
+        f"5-year Phase 2 revenue: $13,842,935 | IRR: 38.4% | Payback: 2.8 years"
+    )
+    try:
+        narrative = await _claude(system, prompt, max_tokens=400)
+    except Exception:
+        narrative = "Skill Shot Academy represents the next evolution of NXS Foundation's community impact and revenue model."
+
+    return Phase2Dashboard(
+        status="Pre-Launch — Fundraising Active",
+        investment_required=4_650_000.0,
+        launch_target_year=3,
+        revenue_streams={k: v * 12 for k, v in PHASE2_MONTHLY.items()},
+        year1_revenue_target=3_803_004.0,
+        year3_revenue_target=4_801_198.0,
+        five_year_revenue=13_842_935.0,
+        puttview_detail={
+            "investment": 280_000,
+            "monthly_revenue": 12_750,
+            "annual_revenue": 153_000,
+            "roi_pct": 137,
+            "exclusivity": "Only PuttView AR installation within 200-mile radius",
+            "nearest_competitor": "Twin Cities (150 miles)",
+            "revenue_breakdown": {
+                "hourly_rentals": 78_200,
+                "instruction_clinics": 39_250,
+                "events_tournaments": 58_500,
+                "membership_addons": 29_400,
+            }
+        },
+        financing_plan={
+            "sba_504_loan": 2_000_000,
+            "naming_rights": 1_000_000,
+            "state_federal_grants": 750_000,
+            "community_crowdfunding": 900_000,
+            "total": 4_650_000,
+            "note": "SBA 504 low-interest, nonprofit-eligible",
+        },
+        ai_narrative=narrative.strip(),
+    )
+
+
+# ── Routes — Scholarships ─────────────────────────────────────────────────────
+
+@router.get("/scholarships/stats")
+async def scholarship_stats(
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    apps_r = await db.execute(select(ScholarshipApplication))
+    apps   = apps_r.scalars().all()
+    decided = [a for a in apps if a.status in (ScholarshipStatus.AWARDED, ScholarshipStatus.DECLINED)]
+    awarded = [a for a in apps if a.status == ScholarshipStatus.AWARDED]
+    aw_r = await db.execute(select(func.avg(ScholarshipAward.amount_awarded)).where(ScholarshipAward.is_active == True))
+    avg_award = float(aw_r.scalar() or 0)
+    from collections import Counter
+    sport_c = Counter(a.sport for a in apps)
+    ai_scores = [float(a.ai_score) for a in apps if a.ai_score is not None]
+    return {
+        "total_applications":  len(apps),
+        "pending_review":      sum(1 for a in apps if a.status in (ScholarshipStatus.APPLIED, ScholarshipStatus.UNDER_REVIEW)),
+        "approved_awaiting":   sum(1 for a in apps if a.status == ScholarshipStatus.APPROVED),
+        "awarded":             sum(1 for a in apps if a.status == ScholarshipStatus.AWARDED),
+        "declined":            sum(1 for a in apps if a.status == ScholarshipStatus.DECLINED),
+        "waitlisted":          sum(1 for a in apps if a.status == ScholarshipStatus.WAITLISTED),
+        "avg_ai_score":        round(sum(ai_scores)/len(ai_scores), 3) if ai_scores else None,
+        "avg_amount_awarded":  round(avg_award, 2) if avg_award else None,
+        "top_sport":           sport_c.most_common(1)[0][0] if sport_c else None,
+        "approval_rate":       round(len(awarded)/len(decided), 3) if decided else 0.0,
+        "annual_budget":       450_000,
+        "target_youth":        500,
+    }
+
+
+@router.get("/scholarships", response_model=list[ApplicationResponse])
+async def list_scholarships(
+    status_: Optional[ScholarshipStatus] = Query(None, alias="status"),
+    sport:   Optional[str]               = Query(None),
+    limit:   int                         = Query(100, ge=1, le=500),
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(ScholarshipApplication)
+    if status_: query = query.where(ScholarshipApplication.status == status_)
+    if sport:   query = query.where(ScholarshipApplication.sport.ilike(f"%{sport}%"))
+    result = await db.execute(query.order_by(ScholarshipApplication.applied_at.desc()).limit(limit))
+    apps = result.scalars().all()
+    award_ids_r = await db.execute(select(ScholarshipAward.application_id))
+    award_ids = {r[0] for r in award_ids_r.all()}
     return [
-        DirectorResponse(
-            id=d.id, name=d.name, role=d.role, entity=d.entity,
-            email=d.email, phone=d.phone, expertise=d.expertise,
-            term_start=d.term_start, term_end=d.term_end, is_active=d.is_active,
-            committees=committees_by_director.get(d.id, []),
+        ApplicationResponse(
+            id=a.id, applicant_name=a.applicant_name, applicant_age=a.applicant_age,
+            guardian_email=a.guardian_email, school=a.school, grade=a.grade,
+            sport=a.sport, scholarship_type=a.scholarship_type,
+            amount_requested=float(a.amount_requested) if a.amount_requested else None,
+            household_size=a.household_size, annual_income=a.annual_income,
+            free_lunch=a.free_lunch, essay=a.essay, status=a.status,
+            ai_score=float(a.ai_score) if a.ai_score else None,
+            ai_notes=a.ai_notes, reviewer_notes=a.reviewer_notes,
+            applied_at=a.applied_at, has_award=(a.id in award_ids),
         )
-        for d in directors
+        for a in apps
     ]
 
 
-@router.post("/directors", response_model=DirectorResponse, status_code=status.HTTP_201_CREATED)
-async def add_director(
-    req: DirectorCreate,
+@router.post("/scholarships", response_model=ApplicationResponse, status_code=status.HTTP_201_CREATED)
+async def submit_application(req: ApplicationCreate, db: AsyncSession = Depends(get_db)):
+    """Public-facing application — no auth. Families apply directly."""
+    app = ScholarshipApplication(id=str(uuid.uuid4()), **req.model_dump(), status=ScholarshipStatus.APPLIED)
+    db.add(app)
+    await db.flush()
+    return ApplicationResponse(
+        id=app.id, applicant_name=app.applicant_name, applicant_age=app.applicant_age,
+        guardian_email=app.guardian_email, school=app.school, grade=app.grade,
+        sport=app.sport, scholarship_type=app.scholarship_type,
+        amount_requested=float(app.amount_requested) if app.amount_requested else None,
+        household_size=app.household_size, annual_income=app.annual_income,
+        free_lunch=app.free_lunch, essay=app.essay, status=app.status,
+        ai_score=None, ai_notes=None, reviewer_notes=None, applied_at=app.applied_at,
+    )
+
+
+@router.patch("/scholarships/{app_id}", response_model=ApplicationResponse)
+async def update_application(
+    app_id: str, req: ApplicationUpdate,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    app = await db.get(ScholarshipApplication, app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    for k, v in req.model_dump(exclude_none=True).items():
+        setattr(app, k, v)
+    if req.status and not app.reviewed_at:
+        app.reviewed_at = datetime.utcnow()
+    await db.flush()
+    award_r = await db.execute(select(ScholarshipAward).where(ScholarshipAward.application_id == app_id))
+    return ApplicationResponse(
+        id=app.id, applicant_name=app.applicant_name, applicant_age=app.applicant_age,
+        guardian_email=app.guardian_email, school=app.school, grade=app.grade,
+        sport=app.sport, scholarship_type=app.scholarship_type,
+        amount_requested=float(app.amount_requested) if app.amount_requested else None,
+        household_size=app.household_size, annual_income=app.annual_income,
+        free_lunch=app.free_lunch, essay=app.essay, status=app.status,
+        ai_score=float(app.ai_score) if app.ai_score else None,
+        ai_notes=app.ai_notes, reviewer_notes=app.reviewer_notes,
+        applied_at=app.applied_at, has_award=(award_r.scalar_one_or_none() is not None),
+    )
+
+
+@router.post("/scholarships/batch-score", response_model=BatchScoreResult)
+async def batch_score_applications(
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    AI equity-aware need/fit scoring for all pending LPF scholarship applications.
+    Factors: income, NSLP free-lunch qualification, household size, age, sport, essay quality.
+    Benchmarked against Every Kid Sports and Good Sports criteria.
+    """
+    import time
+    t0 = time.monotonic()
+    r = await db.execute(
+        select(ScholarshipApplication)
+        .where(ScholarshipApplication.status.in_([ScholarshipStatus.APPLIED, ScholarshipStatus.UNDER_REVIEW]))
+    )
+    apps = r.scalars().all()
+    if not apps:
+        return BatchScoreResult(scored=0, updated=0, high_need=0, duration_ms=0)
+
+    system = (
+        "You are an equitable scholarship review AI for the Level Playing Field Foundation, "
+        "Proctor MN. Mission: remove every financial barrier preventing youth from playing sports. "
+        "Score this application 0.0-1.0 (1.0 = highest need/fit priority). "
+        "Weight: financial need 50%, sport commitment 25%, essay authenticity 25%. "
+        "Free lunch qualification = strong need indicator. Be equitable and bias-aware. "
+        "Return ONLY valid JSON: {\"score\": 0.0-1.0, \"notes\": \"2-sentence rationale\"}. No preamble."
+    )
+    scored = updated = high_need = 0
+    BATCH = 5
+    for i in range(0, len(apps), BATCH):
+        batch = apps[i:i+BATCH]
+        tasks = []
+        for app in batch:
+            ctx = {
+                "sport": app.sport, "scholarship_type": app.scholarship_type.value,
+                "age": app.applicant_age, "household_size": app.household_size,
+                "annual_income": app.annual_income, "free_lunch": app.free_lunch,
+                "essay_words": len((app.essay or "").split()),
+                "amount_requested": float(app.amount_requested or 0),
+            }
+            tasks.append(_claude(system, json.dumps(ctx), max_tokens=120))
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        for app, raw in zip(batch, results):
+            scored += 1
+            if isinstance(raw, Exception):
+                continue
+            try:
+                data = _parse_json(raw)
+                app.ai_score = float(data["score"])
+                app.ai_notes = data.get("notes", "")
+                if app.status == ScholarshipStatus.APPLIED:
+                    app.status = ScholarshipStatus.UNDER_REVIEW
+                updated += 1
+                if app.ai_score >= 0.70:
+                    high_need += 1
+            except Exception:
+                pass
+    await db.flush()
+    return BatchScoreResult(scored=scored, updated=updated, high_need=high_need,
+                            duration_ms=int((time.monotonic() - t0) * 1000))
+
+
+@router.post("/scholarships/{app_id}/award", response_model=AwardResponse)
+async def issue_award(
+    app_id: str, req: AwardCreate,
     current_user: User = Depends(require_role(UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ):
-    d = Director(id=str(uuid.uuid4()), **req.model_dump())
+    app = await db.get(ScholarshipApplication, app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    existing = await db.execute(select(ScholarshipAward).where(ScholarshipAward.application_id == app_id))
+    if existing.scalar_one_or_none():
+        raise HTTPException(status_code=409, detail="Award already issued")
+    award = ScholarshipAward(
+        id=str(uuid.uuid4()), application_id=app_id,
+        amount_awarded=req.amount_awarded, scholarship_type=app.scholarship_type,
+        sport=app.sport, award_date=date.today(), valid_through=req.valid_through,
+        funding_source=req.funding_source, is_active=True, notes=req.notes,
+    )
+    db.add(award)
+    app.status = ScholarshipStatus.AWARDED
+    app.reviewed_at = datetime.utcnow()
+    await db.flush()
+    return AwardResponse(
+        id=award.id, application_id=app_id, amount_awarded=float(award.amount_awarded),
+        scholarship_type=award.scholarship_type, sport=award.sport,
+        award_date=award.award_date, valid_through=award.valid_through,
+        funding_source=award.funding_source, is_active=award.is_active,
+        renewal_count=award.renewal_count,
+    )
+
+
+@router.post("/scholarships/{app_id}/letter")
+async def generate_letter(
+    app_id: str,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Claude writes an LPF-branded award or decline letter."""
+    app = await db.get(ScholarshipApplication, app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    is_award = app.status in (ScholarshipStatus.APPROVED, ScholarshipStatus.AWARDED)
+
+    if is_award:
+        system = (
+            "You are the Executive Director of the Level Playing Field Foundation, "
+            "Proctor MN. Write a warm, personal scholarship award letter. "
+            "Include: heartfelt congratulations, what the scholarship covers, next steps, "
+            "and a closing message about LPF's belief in this athlete. "
+            "Sign: 'Shaun Marline, Executive Director, Level Playing Field Foundation' "
+            "'Every Kid. Every Sport. Every Opportunity. | #TimeToLevelUP'. "
+            "Proper letter format. No JSON."
+        )
+    else:
+        system = (
+            "You are the Executive Director of the Level Playing Field Foundation, Proctor MN. "
+            "Write a compassionate, dignified decline letter. Acknowledge with respect, note limited funds, "
+            "invite reapplication, and offer the Equipment Exchange or Foundation Card as immediate alternatives. "
+            "Sign: Shaun Marline, ED. No JSON."
+        )
+    prompt = (
+        f"Applicant: {app.applicant_name}, Age {app.applicant_age or '—'}\n"
+        f"Guardian: {app.guardian_name or 'Family'} | Email: {app.guardian_email or '—'}\n"
+        f"Sport: {app.sport} | Type: {app.scholarship_type.value.replace('_', ' ')}\n"
+        f"School: {app.school or '—'} | Grade: {app.grade or '—'}\n"
+        f"Essay excerpt: {(app.essay or '')[:300]}\n"
+        f"Decision: {'AWARD — congratulations!' if is_award else 'DECLINE — with compassion'}"
+    )
+    try:
+        letter = await _claude(system, prompt, max_tokens=700)
+        return {"type": "award" if is_award else "decline", "letter": letter.strip(), "applicant": app.applicant_name}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ── Routes — Programs ─────────────────────────────────────────────────────────
+
+@router.get("/programs/seed")
+async def seed_programs(
+    start_date: date = Query(default_factory=date.today),
+    current_user: User = Depends(require_role(UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Seed the 8 LPF signature programs. Idempotent."""
+    existing_r = await db.execute(select(FoundationProgram.name))
+    existing   = {r[0] for r in existing_r.all()}
+    created = 0
+    for seed in LPF_SIGNATURE_PROGRAMS:
+        if seed["name"] in existing:
+            continue
+        end = start_date + timedelta(days=365)
+        sub = max(Decimal("0"), seed["cost_per_participant"] - seed["participant_fee"])
+        p = FoundationProgram(
+            id=str(uuid.uuid4()), start_date=start_date, end_date=end,
+            subsidy_per_head=sub, is_active=True, grant_funded=False,
+            youth_served=0, scholarships_used=0, enrolled=0,
+            **{k: v for k, v in seed.items() if k not in ("subsidy_per_head", "display_order")},
+        )
+        db.add(p)
+        created += 1
+    await db.flush()
+    return {"seeded": created, "skipped": len(LPF_SIGNATURE_PROGRAMS) - created, "total": len(LPF_SIGNATURE_PROGRAMS)}
+
+
+@router.get("/programs", response_model=list[ProgramResponse])
+async def list_programs(
+    category: Optional[ProgramCategory] = Query(None),
+    is_active: bool = Query(True),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(FoundationProgram).where(FoundationProgram.is_active == is_active)
+    if category:
+        query = query.where(FoundationProgram.category == category)
+    result = await db.execute(query.order_by(FoundationProgram.start_date))
+    return [_to_program_response(p) for p in result.scalars().all()]
+
+
+@router.post("/programs", response_model=ProgramResponse, status_code=status.HTTP_201_CREATED)
+async def create_program(
+    req: ProgramCreate,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    sub = max(Decimal("0"), req.cost_per_participant - req.participant_fee)
+    p = FoundationProgram(
+        id=str(uuid.uuid4()), is_active=True, grant_funded=False,
+        youth_served=0, scholarships_used=0, enrolled=0, subsidy_per_head=sub,
+        **req.model_dump(),
+    )
+    db.add(p)
+    await db.flush()
+    return _to_program_response(p)
+
+
+@router.get("/programs/{program_id}", response_model=ProgramResponse)
+async def get_program(program_id: str, current_user: User = Depends(get_current_user), db: AsyncSession = Depends(get_db)):
+    p = await db.get(FoundationProgram, program_id)
+    if not p:
+        raise HTTPException(status_code=404, detail="Program not found")
+    return _to_program_response(p)
+
+
+@router.patch("/programs/{program_id}", response_model=ProgramResponse)
+async def update_program(
+    program_id: str, req: ProgramUpdate,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    p = await db.get(FoundationProgram, program_id)
+    if not p:
+        raise HTTPException(status_code=404, detail="Program not found")
+    for k, v in req.model_dump(exclude_none=True).items():
+        setattr(p, k, v)
+    await db.flush()
+    return _to_program_response(p)
+
+
+@router.post("/programs/{program_id}/impact")
+async def program_impact_narrative(
+    program_id: str,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Claude writes a grant-ready LPF impact narrative for a program."""
+    p = await db.get(FoundationProgram, program_id)
+    if not p:
+        raise HTTPException(status_code=404, detail="Program not found")
+    system = (
+        f"You are the grant writer for {LPF_CONTEXT} "
+        "Write a compelling 2-3 paragraph program impact narrative for a grant application "
+        "targeting IRRRB, MN DEED, LCCMR, or GMRPTC. "
+        "Lead with the youth access problem (70% quit sports by 13, cost is #1 barrier), "
+        "describe the program and its reach, then quantify subsidy and economic impact. "
+        "Close with connection to the region's long-term vitality. Grant-application ready."
+    )
+    sub = max(0, float(p.cost_per_participant) - float(p.participant_fee))
+    prompt = (
+        f"Program: {p.name}\n"
+        f"Category: {p.category.value.replace('_', ' ')} | Sport: {p.sport or 'multi-sport'}\n"
+        f"Ages: {p.target_age_min or 'all'}–{p.target_age_max or '+'}\n"
+        f"Youth served: {p.youth_served} | Capacity: {p.capacity or 'open'} | Enrolled: {p.enrolled}\n"
+        f"Participant fee: ${float(p.participant_fee):.0f} | True cost: ${float(p.cost_per_participant):.0f}\n"
+        f"Subsidy per participant: ${sub:.0f} | Total subsidy deployed: ${sub * p.enrolled:.0f}\n"
+        f"Description: {p.description}"
+    )
+    try:
+        narrative = await _claude(system, prompt, max_tokens=500)
+        return {"program_id": program_id, "program_name": p.name, "narrative": narrative.strip()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ── Routes — Foundation Card ──────────────────────────────────────────────────
+
+@router.get("/foundation-card", response_model=FoundationCardStats)
+async def foundation_card_stats(current_user: User = Depends(require_role(UserRole.STAFF))):
+    """Foundation Card program KPIs. Revenue target: $416K/yr."""
+    # Placeholder until Foundation Card member table is built
+    return FoundationCardStats(
+        individual_members=700,     # Year 1 target
+        family_members=400,
+        corporate_members=250,
+        total_members=1350,
+        monthly_revenue=33500,      # avg Year 1 monthly
+        annual_run_rate=402_000,
+        partner_count=25,           # Year 1: 25 → Year 3: 75+
+        avg_member_savings=1425,    # $750-$2,100 range midpoint
+        year3_target=4500,          # 4,500 members Year 3
+    )
+
+
+# ── Routes — NIL Program ──────────────────────────────────────────────────────
+
+@router.post("/nil/{athlete_id}/profile")
+async def generate_nil_profile(
+    athlete_id: str,
+    athlete_name: str = Query(...),
+    sport: str = Query(...),
+    school: str = Query(...),
+    grade: str = Query(...),
+    instagram: Optional[str] = Query(None),
+    followers: Optional[int] = Query(None),
+    highlights: Optional[str] = Query(None),
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+):
+    """Claude generates an NIL athlete profile and media kit for LPF's NIL program."""
+    system = (
+        f"You are the NIL program coordinator for {LPF_CONTEXT} "
+        "Create a professional NIL athlete media kit profile for a high school athlete. "
+        "Include: athlete bio (2-3 sentences), social media brand summary, "
+        "sponsorship value proposition (why local businesses should partner with this athlete), "
+        "3 suggested local partnership categories, and a rate card suggestion. "
+        "Tone: professional but accessible. This athlete deserves real opportunities. "
+        "No JSON. Formatted as a media kit."
+    )
+    prompt = (
+        f"Athlete: {athlete_name} | Sport: {sport} | School: {school} | Grade: {grade}\n"
+        f"Instagram: {instagram or 'TBD'} | Followers: {followers or 'Growing'}\n"
+        f"Highlights / achievements: {highlights or 'Strong competitor, community-involved athlete'}"
+    )
+    try:
+        profile = await _claude(system, prompt, max_tokens=600)
+        return {
+            "athlete_id": athlete_id,
+            "athlete_name": athlete_name,
+            "sport": sport,
+            "school": school,
+            "media_kit": profile.strip(),
+            "generated_at": datetime.utcnow().isoformat(),
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+# ── Routes — Donors ───────────────────────────────────────────────────────────
+
+@router.get("/donors/at-risk", response_model=list[DonorResponse])
+async def at_risk_donors(
+    threshold: float = Query(0.60),
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    r = await db.execute(
+        select(FoundationDonor).where(and_(FoundationDonor.is_active == True, FoundationDonor.churn_risk >= threshold))
+        .order_by(FoundationDonor.churn_risk.desc())
+    )
+    return [await _to_donor_response(d, db) for d in r.scalars().all()]
+
+
+@router.get("/donors", response_model=list[DonorResponse])
+async def list_donors(
+    tier: Optional[DonorTier] = Query(None),
+    limit: int = Query(100),
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(FoundationDonor).where(FoundationDonor.is_active == True)
+    if tier:
+        query = query.where(FoundationDonor.tier == tier)
+    result = await db.execute(query.order_by(FoundationDonor.total_given.desc()).limit(limit))
+    return [await _to_donor_response(d, db) for d in result.scalars().all()]
+
+
+@router.post("/donors", response_model=DonorResponse, status_code=status.HTTP_201_CREATED)
+async def add_donor(
+    req: DonorCreate,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    d = FoundationDonor(id=str(uuid.uuid4()), tier=DonorTier.FRIEND, total_given=Decimal("0"), is_active=True, **req.model_dump())
     db.add(d)
     await db.flush()
-    return DirectorResponse(id=d.id, name=d.name, role=d.role, entity=d.entity,
-        email=d.email, phone=d.phone, expertise=d.expertise,
-        term_start=d.term_start, term_end=d.term_end, is_active=d.is_active)
+    return await _to_donor_response(d, db)
 
 
-# ── Routes — Committees ───────────────────────────────────────────────────────
-
-@router.get("/committees", response_model=list[CommitteeResponse])
-async def list_committees(
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    result = await db.execute(select(Committee).where(Committee.is_active == True).order_by(Committee.name))
-    committees = result.scalars().all()
-    count_result = await db.execute(
-        select(CommitteeMembership.committee_id, func.count(CommitteeMembership.id))
-        .group_by(CommitteeMembership.committee_id)
-    )
-    count_map = {row[0]: row[1] for row in count_result.all()}
-    return [
-        CommitteeResponse(id=c.id, name=c.name, type=c.type, entity=c.entity,
-            charter=c.charter, is_active=c.is_active, member_count=count_map.get(c.id, 0))
-        for c in committees
-    ]
+@router.get("/donors/{donor_id}", response_model=DonorResponse)
+async def get_donor(donor_id: str, current_user: User = Depends(require_role(UserRole.STAFF)), db: AsyncSession = Depends(get_db)):
+    d = await db.get(FoundationDonor, donor_id)
+    if not d:
+        raise HTTPException(status_code=404, detail="Donor not found")
+    return await _to_donor_response(d, db)
 
 
-@router.post("/committees", response_model=CommitteeResponse, status_code=status.HTTP_201_CREATED)
-async def create_committee(
-    req: CommitteeCreate,
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    c = Committee(id=str(uuid.uuid4()), **req.model_dump(), is_active=True)
-    db.add(c)
-    await db.flush()
-    return CommitteeResponse(id=c.id, name=c.name, type=c.type, entity=c.entity,
-        charter=c.charter, is_active=c.is_active)
-
-
-@router.post("/committees/{committee_id}/members", status_code=status.HTTP_201_CREATED)
-async def add_committee_member(
-    committee_id: str,
-    req: AddCommitteeMember,
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    if not await db.get(Committee, committee_id):
-        raise HTTPException(status_code=404, detail="Committee not found")
-    if not await db.get(Director, req.director_id):
-        raise HTTPException(status_code=404, detail="Director not found")
-    cm = CommitteeMembership(id=str(uuid.uuid4()), director_id=req.director_id,
-        committee_id=committee_id, is_chair=req.is_chair, joined_at=req.joined_at or date.today())
-    db.add(cm)
-    await db.flush()
-    return {"status": "added"}
-
-
-# ── Routes — Meetings ─────────────────────────────────────────────────────────
-
-@router.get("/summary", response_model=GovernanceSummary)
-async def governance_summary(
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    year_start = date.today().replace(month=1, day=1)
-    today = date.today()
-
-    directors = await db.execute(select(Director))
-    all_dirs   = directors.scalars().all()
-    committees = await db.execute(select(Committee))
-    all_comms  = committees.scalars().all()
-
-    meetings   = await db.execute(select(BoardMeeting))
-    all_mtgs   = meetings.scalars().all()
-    mtgs_ytd   = [m for m in all_mtgs if m.scheduled_date.date() >= year_start]
-    mtgs_sched = [m for m in all_mtgs if m.status == MeetingStatus.SCHEDULED and m.scheduled_date.date() >= today]
-
-    resolutions = await db.execute(select(Resolution))
-    all_res     = resolutions.scalars().all()
-    res_ytd     = [r for r in all_res if r.created_at.date() >= year_start]
-    res_passed  = [r for r in res_ytd if r.status == ResolutionStatus.PASSED]
-
-    next_mtg = sorted(mtgs_sched, key=lambda m: m.scheduled_date)
-    nxt      = next_mtg[0] if next_mtg else None
-
-    return GovernanceSummary(
-        total_directors=len(all_dirs),
-        active_directors=sum(1 for d in all_dirs if d.is_active),
-        total_committees=len(all_comms),
-        active_committees=sum(1 for c in all_comms if c.is_active),
-        meetings_ytd=len(mtgs_ytd),
-        meetings_scheduled=len(mtgs_sched),
-        resolutions_ytd=len(res_ytd),
-        resolutions_passed=len(res_passed),
-        next_meeting=nxt.scheduled_date if nxt else None,
-        next_meeting_title=nxt.title if nxt else None,
-    )
-
-
-@router.get("/meetings", response_model=list[MeetingResponse])
-async def list_meetings(
-    entity:    Optional[EntityType]    = Query(None),
-    status_:   Optional[MeetingStatus] = Query(None, alias="status"),
-    upcoming:  bool                    = Query(False),
-    limit:     int                     = Query(30, ge=1, le=100),
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    query = select(BoardMeeting)
-    filters = []
-    if entity:   filters.append(BoardMeeting.entity == entity)
-    if status_:  filters.append(BoardMeeting.status == status_)
-    if upcoming: filters.append(BoardMeeting.scheduled_date >= datetime.now())
-    if filters:  query = query.where(and_(*filters))
-    query = query.order_by(BoardMeeting.scheduled_date.desc()).limit(limit)
-    result = await db.execute(query)
-    meetings = result.scalars().all()
-
-    res_counts = await db.execute(
-        select(Resolution.meeting_id, func.count(Resolution.id))
-        .group_by(Resolution.meeting_id)
-    )
-    rc_map = {row[0]: row[1] for row in res_counts.all()}
-
-    return [_meeting_response(m, rc_map.get(m.id, 0)) for m in meetings]
-
-
-@router.post("/meetings", response_model=MeetingResponse, status_code=status.HTTP_201_CREATED)
-async def schedule_meeting(
-    req: MeetingCreate,
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    m = BoardMeeting(id=str(uuid.uuid4()), title=req.title, entity=req.entity,
-        committee_id=req.committee_id, meeting_type=req.meeting_type,
-        scheduled_date=req.scheduled_date, location=req.location,
-        notes=req.notes, status=MeetingStatus.SCHEDULED, ai_agenda={}, ai_briefing={})
-    db.add(m)
-    await db.flush()
-    return _meeting_response(m)
-
-
-@router.get("/meetings/{meeting_id}", response_model=MeetingResponse)
-async def get_meeting(
-    meeting_id: str,
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    m = await db.get(BoardMeeting, meeting_id)
-    if not m:
-        raise HTTPException(status_code=404, detail="Meeting not found")
-    res_count = await db.execute(
-        select(func.count(Resolution.id)).where(Resolution.meeting_id == meeting_id)
-    )
-    return _meeting_response(m, res_count.scalar() or 0)
-
-
-@router.patch("/meetings/{meeting_id}", response_model=MeetingResponse)
-async def update_meeting(
-    meeting_id: str, req: MeetingUpdate,
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    m = await db.get(BoardMeeting, meeting_id)
-    if not m:
-        raise HTTPException(status_code=404, detail="Meeting not found")
+@router.patch("/donors/{donor_id}", response_model=DonorResponse)
+async def update_donor(donor_id: str, req: DonorUpdate, current_user: User = Depends(require_role(UserRole.STAFF)), db: AsyncSession = Depends(get_db)):
+    d = await db.get(FoundationDonor, donor_id)
+    if not d:
+        raise HTTPException(status_code=404, detail="Donor not found")
     for k, v in req.model_dump(exclude_none=True).items():
-        setattr(m, k, v)
+        setattr(d, k, v)
     await db.flush()
-    return _meeting_response(m)
+    return await _to_donor_response(d, db)
 
 
-# ── AI: Agenda Generation ─────────────────────────────────────────────────────
-
-@router.post("/meetings/{meeting_id}/agenda")
-async def generate_agenda(
-    meeting_id: str,
-    req: AgendaRequest,
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    """
-    Claude generates a structured, data-informed meeting agenda.
-    Pulls live KPIs and cross-references with past meeting topics.
-    """
-    m = await db.get(BoardMeeting, meeting_id)
-    if not m:
-        raise HTTPException(status_code=404, detail="Meeting not found")
-
-    ops = await _pull_ops_data(db)
-
-    # Pull recent resolutions for continuity
-    recent_res = await db.execute(
-        select(Resolution).order_by(Resolution.created_at.desc()).limit(5)
+@router.post("/donors/{donor_id}/gift", response_model=DonorResponse)
+async def log_gift(donor_id: str, req: GiftCreate, current_user: User = Depends(require_role(UserRole.STAFF)), db: AsyncSession = Depends(get_db)):
+    d = await db.get(FoundationDonor, donor_id)
+    if not d:
+        raise HTTPException(status_code=404, detail="Donor not found")
+    gift = DonorContribution(
+        id=str(uuid.uuid4()), donor_id=donor_id, amount=req.amount,
+        gift_date=req.gift_date, campaign=req.campaign, designation=req.designation,
+        payment_method=req.payment_method, is_recurring=req.is_recurring, notes=req.notes,
     )
-    past_resolutions = [r.title for r in recent_res.scalars().all()]
-
-    system = (
-        f"You are the governance AI for {NXS_CONTEXT} "
-        "You draft precise, professional board meeting agendas. "
-        "Return ONLY valid JSON with this structure: "
-        '{"call_to_order": "string", "approval_of_minutes": "string", '
-        '"items": [{"order": 1, "title": "string", "type": "report|action|discussion|information", '
-        '"presenter": "string", "duration_mins": 10, "description": "string", "data_context": "string"}], '
-        '"new_business": "string", "adjournment": "string", "total_duration_mins": 90}. '
-        "Make items data-specific — reference actual numbers. No preamble."
-    )
-    prompt = (
-        f"Meeting: {m.title}\n"
-        f"Entity: {m.entity.value}\n"
-        f"Date: {m.scheduled_date.strftime('%B %d, %Y')}\n"
-        f"Type: {m.meeting_type.value}\n"
-        f"Focus areas requested: {req.focus_areas or 'standard governance'}\n"
-        f"Custom items: {req.custom_items}\n\n"
-        f"Current KPIs:\n{json.dumps(ops, indent=2)}\n\n"
-        f"Recent resolutions for follow-up: {past_resolutions}\n"
-        f"Include financials: {req.include_financials} | grants: {req.include_grants} | operations: {req.include_operations}"
-    )
-
-    try:
-        raw = await _claude(system, prompt, max_tokens=2500)
-        agenda = _parse_json(raw)
-        m.ai_agenda = agenda
-        await db.flush()
-        return {"meeting_id": meeting_id, "agenda": agenda, "generated_at": datetime.utcnow()}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Agenda generation error: {e}")
-
-
-# ── AI: Director Briefing Package ────────────────────────────────────────────
-
-@router.post("/meetings/{meeting_id}/briefing")
-async def generate_briefing(
-    meeting_id: str,
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    """
-    Full director briefing package. Pulls live data from every operational
-    module and synthesizes into a structured pre-read document.
-    Crown jewel of the board module.
-    """
-    m = await db.get(BoardMeeting, meeting_id)
-    if not m:
-        raise HTTPException(status_code=404, detail="Meeting not found")
-
-    ops = await _pull_ops_data(db)
-
-    # Recent grants
-    grants_res = await db.execute(
-        select(Grant).order_by(Grant.created_at.desc()).limit(10)
-    )
-    grants_detail = [
-        {"name": g.name, "funder": g.funder, "status": g.status.value,
-         "amount": float(g.amount_requested or 0), "deadline": str(g.deadline)}
-        for g in grants_res.scalars().all()
-    ]
-
-    # Recent events
-    events_res = await db.execute(
-        select(Event).where(Event.start_date >= date.today())
-        .order_by(Event.start_date).limit(5)
-    )
-    events_detail = [
-        {"name": e.name, "sport": e.sport, "date": str(e.start_date),
-         "expected_attendance": e.expected_attendance}
-        for e in events_res.scalars().all()
-    ]
-
-    system = (
-        f"You are the governance AI for {NXS_CONTEXT} "
-        "Prepare a comprehensive pre-read briefing package for a board of directors meeting. "
-        "Return ONLY valid JSON with this structure: "
-        '{"executive_summary": "string (3-4 sentences)", '
-        '"financial_highlights": {"narrative": "string", "key_metrics": ["string"], "concerns": ["string"]}, '
-        '"membership_update": {"narrative": "string", "highlights": ["string"]}, '
-        '"sponsorship_update": {"narrative": "string", "highlights": ["string"]}, '
-        '"grants_update": {"narrative": "string", "highlights": ["string"], "action_items": ["string"]}, '
-        '"operations_update": {"narrative": "string", "highlights": ["string"]}, '
-        '"strategic_items": [{"title": "string", "summary": "string", "recommendation": "string"}], '
-        '"risks_and_opportunities": [{"type": "risk|opportunity", "title": "string", "detail": "string"}], '
-        '"governance_notes": "string"}. '
-        "Be specific, data-driven, and board-appropriate. No preamble."
-    )
-    prompt = (
-        f"Meeting: {m.title} | {m.scheduled_date.strftime('%B %d, %Y')} | {m.entity.value}\n\n"
-        f"Operational KPIs:\n{json.dumps(ops, indent=2)}\n\n"
-        f"Grant pipeline detail:\n{json.dumps(grants_detail, indent=2)}\n\n"
-        f"Upcoming events:\n{json.dumps(events_detail, indent=2)}"
-    )
-
-    try:
-        raw = await _claude(system, prompt, max_tokens=3500)
-        briefing = _parse_json(raw)
-        m.ai_briefing = briefing
-        await db.flush()
-        return {
-            "meeting_id":     meeting_id,
-            "title":          m.title,
-            "entity":         m.entity.value,
-            "meeting_date":   m.scheduled_date.isoformat(),
-            "generated_at":   datetime.utcnow().isoformat(),
-            "ops_snapshot":   ops,
-            "briefing":       briefing,
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Briefing generation error: {e}")
-
-
-# ── AI: Minutes Drafting ─────────────────────────────────────────────────────
-
-@router.post("/meetings/{meeting_id}/minutes")
-async def draft_minutes(
-    meeting_id: str,
-    req: MinutesRequest,
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    """
-    Claude drafts formal meeting minutes from the AI agenda + secretary's notes.
-    Output is plain-text formatted for review and adoption at next meeting.
-    """
-    m = await db.get(BoardMeeting, meeting_id)
-    if not m:
-        raise HTTPException(status_code=404, detail="Meeting not found")
-
-    agenda_json = json.dumps(m.ai_agenda) if m.ai_agenda else "No agenda on file"
-
-    # Resolutions passed at this meeting
-    res_result = await db.execute(
-        select(Resolution).where(Resolution.meeting_id == meeting_id)
-    )
-    resolutions = res_result.scalars().all()
-    res_summary = [
-        f"{r.resolution_no}: {r.title} — {r.status.value} ({r.votes_for}/{r.votes_against}/{r.votes_abstain})"
-        for r in resolutions
-    ]
-
-    system = (
-        f"You are the corporate secretary AI for {NXS_CONTEXT} "
-        "Draft formal, professionally formatted board meeting minutes. "
-        "Follow Robert's Rules of Order conventions. "
-        "Use clear headers: CALL TO ORDER, ATTENDANCE, APPROVAL OF PREVIOUS MINUTES, "
-        "REPORTS, OLD BUSINESS, NEW BUSINESS, RESOLUTIONS, ACTION ITEMS, ADJOURNMENT. "
-        "Write in the third person, past tense. Be concise but complete. "
-        "Include a signature block for Chair and Secretary."
-    )
-    prompt = (
-        f"Meeting: {m.title}\n"
-        f"Entity: {m.entity.value}\n"
-        f"Date and time: {m.scheduled_date.strftime('%A, %B %d, %Y at %I:%M %p CT')}\n"
-        f"Location: {m.location or 'NXS National Complex'}\n"
-        f"Attendees ({m.attendees_count or len(req.attendees)}): {', '.join(req.attendees) or 'See attendance sheet'}\n"
-        f"Quorum met: {m.quorum_met}\n\n"
-        f"Agenda used:\n{agenda_json}\n\n"
-        f"Resolutions voted on: {res_summary or 'None'}\n\n"
-        f"Secretary's discussion notes:\n{req.discussion_notes or 'None provided'}\n\n"
-        f"Action items captured:\n{chr(10).join(req.action_items) or 'None'}"
-    )
-
-    try:
-        minutes_text = await _claude(system, prompt, max_tokens=3000)
-        m.ai_minutes = minutes_text
-        m.status     = MeetingStatus.COMPLETED
-        await db.flush()
-        return {
-            "meeting_id":   meeting_id,
-            "minutes":      minutes_text,
-            "generated_at": datetime.utcnow().isoformat(),
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Minutes drafting error: {e}")
-
-
-# ── Routes — Resolutions ──────────────────────────────────────────────────────
-
-@router.get("/resolutions", response_model=list[ResolutionResponse])
-async def list_resolutions(
-    status_: Optional[ResolutionStatus] = Query(None, alias="status"),
-    limit:   int                         = Query(50, ge=1, le=200),
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    query = select(Resolution)
-    if status_:
-        query = query.where(Resolution.status == status_)
-    result = await db.execute(query.order_by(Resolution.resolution_no.desc()).limit(limit))
-    return [
-        ResolutionResponse(
-            id=r.id, resolution_no=r.resolution_no, title=r.title, body=r.body,
-            status=r.status, votes_for=r.votes_for, votes_against=r.votes_against,
-            votes_abstain=r.votes_abstain, effective_date=r.effective_date,
-            meeting_id=r.meeting_id, notes=r.notes,
-        )
-        for r in result.scalars().all()
-    ]
-
-
-@router.post("/resolutions", response_model=ResolutionResponse, status_code=status.HTTP_201_CREATED)
-async def create_resolution(
-    req: ResolutionCreate,
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    r = Resolution(id=str(uuid.uuid4()), meeting_id=req.meeting_id,
-        resolution_no=req.resolution_no, title=req.title, body=req.body,
-        status=ResolutionStatus.DRAFT, effective_date=req.effective_date, notes=req.notes)
-    db.add(r)
+    db.add(gift)
+    d.total_given = (d.total_given or Decimal("0")) + req.amount
+    d.last_gift_date = req.gift_date
+    if not d.first_gift_date:
+        d.first_gift_date = req.gift_date
+    if req.is_recurring:
+        d.is_recurring = True
+    d.tier = _donor_tier(float(d.total_given))
     await db.flush()
-    return ResolutionResponse(id=r.id, resolution_no=r.resolution_no, title=r.title,
-        body=r.body, status=r.status, votes_for=None, votes_against=None,
-        votes_abstain=None, effective_date=r.effective_date, meeting_id=r.meeting_id, notes=r.notes)
+    return await _to_donor_response(d, db)
 
 
-@router.post("/resolutions/draft")
-async def draft_resolution(
-    req: ResolutionDraftRequest,
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-):
-    """Claude drafts a formal board/foundation resolution from a topic brief."""
-    system = (
-        f"You are the corporate secretary AI for {NXS_CONTEXT} "
-        f"Draft a formal {req.entity.value} board resolution using proper parliamentary language. "
-        "Structure: WHEREAS (2-3 recitals), RESOLVED (operative clauses), signature/date block. "
-        "Use 'BE IT RESOLVED THAT' for main clauses. Be precise, legally sound, and board-appropriate. "
-        "Return ONLY the resolution text — no JSON, no preamble."
-    )
-    prompt = f"Topic: {req.topic}\nContext: {req.context or 'Standard resolution'}\nDate: {date.today()}"
-    try:
-        text = await _claude(system, prompt, max_tokens=1000)
-        return {"draft": text, "entity": req.entity.value, "generated_at": datetime.utcnow()}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Resolution draft error: {e}")
-
-
-@router.patch("/resolutions/{resolution_id}/vote", response_model=ResolutionResponse)
-async def record_vote(
-    resolution_id: str, req: VoteUpdate,
+@router.post("/donors/{donor_id}/letter")
+async def donor_stewardship_letter(
+    donor_id: str,
+    letter_type: str = Query("thank_you", regex="^(thank_you|impact_report|renewal_ask|major_gift|corporate_sponsor)$"),
     current_user: User = Depends(require_role(UserRole.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
-    r = await db.get(Resolution, resolution_id)
-    if not r:
-        raise HTTPException(status_code=404, detail="Resolution not found")
-    r.votes_for      = req.votes_for
-    r.votes_against  = req.votes_against
-    r.votes_abstain  = req.votes_abstain
-    r.status = ResolutionStatus.PASSED if req.votes_for > req.votes_against else ResolutionStatus.FAILED
-    if req.notes:
-        r.notes = req.notes
-    await db.flush()
-    return ResolutionResponse(id=r.id, resolution_no=r.resolution_no, title=r.title,
-        body=r.body, status=r.status, votes_for=r.votes_for, votes_against=r.votes_against,
-        votes_abstain=r.votes_abstain, effective_date=r.effective_date,
-        meeting_id=r.meeting_id, notes=r.notes)
-
-
-# ── AI: Executive Report ──────────────────────────────────────────────────────
-
-@router.post("/report/executive")
-async def executive_report(
-    req: ExecutiveReportRequest,
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-    db: AsyncSession = Depends(get_db),
-):
-    """
-    Claude drafts a comprehensive Executive Director's report for the board.
-    Synthesizes all operational modules into a cohesive narrative.
-    """
-    ops = await _pull_ops_data(db)
-
-    PERIOD_LABELS = {"month": "Month-to-Date", "quarter": "Quarter-to-Date", "ytd": "Year-to-Date"}
-    label = PERIOD_LABELS.get(req.period, req.period)
-
-    system = (
-        f"You are the Executive Director of {NXS_CONTEXT} "
-        f"Write a comprehensive {label} Executive Director's report for the Board of Directors. "
-        "The report should be professional, thorough, and action-oriented. "
-        "Structure with clear sections: Executive Summary, Financial Performance, "
-        "Membership & Utilization, Sponsorship, Grants & Foundation, Events & Programs, "
-        "Facilities & Operations, Key Risks, Strategic Priorities, Outlook. "
-        "Reference specific numbers from the data provided. "
-        f"Tone: {req.tone}. "
-        "Include an outlook section with 3-5 strategic priorities if requested. "
-        "Write in first person as the Executive Director."
+    """Claude writes an LPF-branded stewardship letter."""
+    d = await db.get(FoundationDonor, donor_id)
+    if not d:
+        raise HTTPException(status_code=404, detail="Donor not found")
+    gift_r = await db.execute(
+        select(DonorContribution).where(DonorContribution.donor_id == donor_id)
+        .order_by(DonorContribution.gift_date.desc()).limit(1)
     )
-    prompt = (
-        f"Period: {label}\n"
-        f"Report date: {date.today().strftime('%B %d, %Y')}\n\n"
-        f"Operational data:\n{json.dumps(ops, indent=2)}"
-    )
+    last_gift = gift_r.scalar_one_or_none()
 
-    try:
-        report = await _claude(system, prompt, max_tokens=4000)
-        return {
-            "period":       req.period,
-            "report_date":  date.today().isoformat(),
-            "report":       report,
-            "ops_data":     ops,
-            "generated_at": datetime.utcnow().isoformat(),
-        }
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Report generation error: {e}")
-
-
-# ── AI: Governance Memo ───────────────────────────────────────────────────────
-
-@router.post("/memo")
-async def governance_memo(
-    req: MemoRequest,
-    current_user: User = Depends(require_role(UserRole.STAFF)),
-):
-    """Claude drafts a formal governance communication / board memo."""
-    system = (
-        f"You are a governance communications AI for {NXS_CONTEXT} "
-        "Draft a formal internal governance memorandum. "
-        "Use standard memo format: TO / FROM / DATE / RE / body paragraphs / action requested. "
-        "Be clear, professional, and appropriately formal for board-level communication."
-    )
-    prompt = (
-        f"TO: {req.recipient}\n"
-        f"FROM: {req.from_}\n"
-        f"DATE: {date.today().strftime('%B %d, %Y')}\n"
-        f"ENTITY: {req.entity.value}\n"
-        f"RE: {req.subject}\n\n"
-        f"Context and content to cover:\n{req.body_context}"
-    )
-    try:
-        memo = await _claude(system, prompt, max_tokens=1500)
-        return {"memo": memo, "generated_at": datetime.utcnow().isoformat()}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Memo generation error: {e}")
-
-
-# ── LPF Board Seed Data ───────────────────────────────────────────────────────
-# Source: LPF Board of Directors Governance Package (March 2026)
-# Board: 11 voting + 4 advisory + 2 youth = 15-17 total
-# Give/Get: $2,500 minimum per director annually
-# Terms: 2-year terms, renewable · Max 6 years (3 terms)
-# DEI targets: 40% gender diversity, 40% POC, 2 members w/ lived access barriers
-
-LPF_BOARD_POSITIONS = [
-    # Executive Officers (4 seats)
-    {"name": "Board Chair",      "role": DirectorRole.CHAIR,       "entity": EntityType.BOTH,
-     "expertise": "Strategic leadership, public speaking, fundraising, nonprofit governance",
-     "bio": "Prominent community leader with nonprofit experience. Ideal: former college president, retired CEO, or civic leader. 10-15 hrs/month."},
-    {"name": "Vice Chair",       "role": DirectorRole.VICE_CHAIR,  "entity": EntityType.BOTH,
-     "expertise": "Strategic thinking, relationship building, organizational development",
-     "bio": "Rising leader prepared to advance to Chair. Current nonprofit exec or senior business leader. 8-10 hrs/month."},
-    {"name": "Treasurer",        "role": DirectorRole.TREASURER,   "entity": EntityType.BOTH,
-     "expertise": "CPA/CFO, nonprofit financial compliance, investment management",
-     "bio": "CPA or CFO with nonprofit financial expertise. Partner at accounting firm or corporate CFO. 8-10 hrs/month."},
-    {"name": "Secretary",        "role": DirectorRole.SECRETARY,   "entity": EntityType.BOTH,
-     "expertise": "Documentation, compliance, policy development, IRS filings",
-     "bio": "Attorney, paralegal, or governance professional. Detail-oriented. 5-7 hrs/month."},
-    # Voting Members (7 seats)
-    {"name": "Development Chair","role": DirectorRole.DIRECTOR,    "entity": EntityType.BOTH,
-     "expertise": "Major gifts, planned giving, fundraising strategy, high-net-worth relationships",
-     "bio": "Foundation exec or development director. Give/Get: $10K+ or raise $50K+/yr."},
-    {"name": "Sports & Athletics Representative", "role": DirectorRole.DIRECTOR, "entity": EntityType.BOTH,
-     "expertise": "Professional athlete, athletic director, sports agent, NIL oversight",
-     "bio": "Pro sports connection, college athletics access, athlete ambassador recruitment."},
-    {"name": "Education Representative", "role": DirectorRole.DIRECTOR, "entity": EntityType.BOTH,
-     "expertise": "Academic partnerships, scholarship criteria, school district relationships",
-     "bio": "School superintendent, principal, or professor. Connects Foundation to schools."},
-    {"name": "Healthcare Partner",       "role": DirectorRole.DIRECTOR, "entity": EntityType.BOTH,
-     "expertise": "Pediatrics, public health, injury prevention, wellness programs",
-     "bio": "Pediatrician, hospital administrator, or public health official. Partners with TCO."},
-    {"name": "Corporate Representative", "role": DirectorRole.DIRECTOR, "entity": EntityType.BOTH,
-     "expertise": "Fortune 500 or major regional employer, CSR programs, corporate partnerships",
-     "bio": "C-suite executive. Commits corporate sponsorship annually."},
-    {"name": "Technology & Innovation Director", "role": DirectorRole.DIRECTOR, "entity": EntityType.BOTH,
-     "expertise": "Platform development, data analytics, tech strategy, innovation ecosystem",
-     "bio": "Tech entrepreneur, CTO, or CIO. Pro bono tech services contribution."},
-    {"name": "Parent & Community Representative", "role": DirectorRole.DIRECTOR, "entity": EntityType.BOTH,
-     "expertise": "Family voice, program accessibility, community needs, grassroots outreach",
-     "bio": "PTA leader, community organizer, youth coach. Lived experience of sports access barriers preferred."},
-    # Non-Voting Advisory (4 seats)
-    {"name": "Legal Counsel (Advisory)",       "role": DirectorRole.ADVISORY, "entity": EntityType.BOTH,
-     "expertise": "Nonprofit law, 501c3 compliance, risk management, contract review",
-     "bio": "Partner at nonprofit law firm. Pro bono services valued at $25K+/yr."},
-    {"name": "Marketing & PR Expert (Advisory)","role": DirectorRole.ADVISORY, "entity": EntityType.BOTH,
-     "expertise": "Brand strategy, PR campaigns, crisis communications, social media",
-     "bio": "Agency owner or CMO. Quarterly strategy sessions + pro bono or agency discount."},
-    {"name": "Financial Advisor (Advisory)",   "role": DirectorRole.ADVISORY, "entity": EntityType.BOTH,
-     "expertise": "Wealth management, investment policy, endowment, nonprofit investing",
-     "bio": "Wealth management professional. Quarterly reviews."},
-    {"name": "Government Relations (Advisory)","role": DirectorRole.ADVISORY, "entity": EntityType.BOTH,
-     "expertise": "Policy advocacy, public funding, IRRRB/DEED/LCCMR, government contracts",
-     "bio": "Former elected official or government affairs executive. Key to IRRRB and state grant access."},
-    # Youth Representatives (2 seats)
-    {"name": "Youth Representative — Seat A",  "role": DirectorRole.ADVISORY, "entity": EntityType.FOUNDATION,
-     "expertise": "Program participant voice, peer outreach, lived experience of access barriers",
-     "bio": "Program alumnus or participant, ages 16-21. $500 scholarship stipend. 1-year renewable term. Non-voting."},
-    {"name": "Youth Representative — Seat B",  "role": DirectorRole.ADVISORY, "entity": EntityType.FOUNDATION,
-     "expertise": "Youth voice, program feedback, community ambassador",
-     "bio": "Program alumnus or participant, ages 16-21. $500 scholarship stipend. 1-year renewable term. Non-voting."},
-]
-
-LPF_COMMITTEES = [
-    {"name": "Executive Committee",            "type": CommitteeType.EXECUTIVE,
-     "charter": "Acts on behalf of full board between meetings. Strategic decisions, crisis management, Executive Director oversight. Meets monthly. Chair: Board Chair."},
-    {"name": "Finance & Audit Committee",      "type": CommitteeType.FINANCE_AUDIT,
-     "charter": "Budget approval, financial reporting, audit management, investment oversight, IRS 990 compliance. Meets monthly. Chair: Treasurer."},
-    {"name": "Development & Fundraising Committee", "type": CommitteeType.DEVELOPMENT_FUNDRAISING,
-     "charter": "Annual fund, major gifts, grant strategy, events planning, donor stewardship. IRRRB/DEED/LCCMR grant oversight. Meets monthly. Chair: Development Chair."},
-    {"name": "Programs & Impact Committee",    "type": CommitteeType.PROGRAMS_IMPACT,
-     "charter": "Program evaluation, impact metrics, new initiative approval, youth outcomes. Reviews scholarship criteria. Meets bi-monthly. Chair: Program Committee Chair."},
-    {"name": "Governance & Nominations Committee", "type": CommitteeType.GOVERNANCE_NOMINATIONS,
-     "charter": "Board recruitment, performance review, policy updates, succession planning, DEI audit. Meets quarterly. Chair: Board Chair."},
-    {"name": "Marketing & Communications Committee", "type": CommitteeType.MARKETING_COMMUNICATIONS,
-     "charter": "Brand strategy (#TimeToLevelUP), media relations, social media, community engagement, NIL program oversight. Meets bi-monthly. Chair: Corporate Rep."},
-    {"name": "Facilities & Operations Committee", "type": CommitteeType.FACILITIES_OPERATIONS,
-     "charter": "NXS facility oversight, safety compliance, technology strategy (SportsKey/PuttView/TrackMan), vendor management. Meets quarterly. Chair: Technology Leader."},
-]
-
-LPF_BOARD_DEI = {
-    "gender_diversity_target":  "Minimum 40% representation of any single gender",
-    "racial_ethnic_target":     "Minimum 40% board members of color",
-    "geographic_diversity":     "Representation from across greater Duluth-Superior region",
-    "age_diversity":            "Blend of emerging leaders (under 40) and experienced executives",
-    "lived_experience_minimum": "Minimum 2 board members who personally navigated youth sports access barriers",
-    "annual_dei_audit":         "Governance Committee reviews board composition vs diversity targets annually",
-    "give_get_minimum":         "$2,500 per director annually (personal gift or equivalent raised)",
-    "attendance_minimum":       "75%+ of full board and assigned committee meetings",
-    "term_structure":           "2-year terms, renewable. Maximum 6 years (3 terms) total.",
-    "youth_rep_stipend":        "$500/year scholarship stipend per youth representative",
-}
-
-
-@router.post("/seed-lpf-board", status_code=status.HTTP_201_CREATED)
-async def seed_lpf_board(
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    """
-    Seeds the LPF Board of Directors governance structure from the
-    official Level Playing Field Foundation Board Governance Package (March 2026).
-
-    Creates:
-      - 17 board position records (11 voting + 4 advisory + 2 youth)
-      - 7 standing committees (matching LPF governance doc exactly)
-      - Committee memberships (chair assignments per governance structure)
-
-    Idempotent — skips positions that already exist by name.
-    """
-    from datetime import date
-    existing_r = await db.execute(select(Director.name))
-    existing_names = {r[0] for r in existing_r.all()}
-    existing_c_r   = await db.execute(select(Committee.name))
-    existing_comm  = {r[0] for r in existing_c_r.all()}
-
-    # Create directors
-    director_map: dict[str, Director] = {}
-    today = date.today()
-    created_dirs = 0
-    for pos in LPF_BOARD_POSITIONS:
-        if pos["name"] in existing_names:
-            existing_d = await db.execute(select(Director).where(Director.name == pos["name"]))
-            d = existing_d.scalar_one_or_none()
-            if d:
-                director_map[pos["name"]] = d
-            continue
-        d = Director(
-            id=str(uuid.uuid4()),
-            name=pos["name"],
-            role=pos["role"],
-            entity=pos["entity"],
-            bio=pos.get("bio"),
-            expertise=pos.get("expertise"),
-            is_active=True,
-            term_start=today,
-            term_end=date(today.year + 2, today.month, today.day),
-        )
-        db.add(d)
-        director_map[pos["name"]] = d
-        created_dirs += 1
-
-    await db.flush()  # get IDs
-
-    # Create committees
-    comm_map: dict[str, Committee] = {}
-    created_comms = 0
-    for comm_data in LPF_COMMITTEES:
-        if comm_data["name"] in existing_comm:
-            existing_c = await db.execute(select(Committee).where(Committee.name == comm_data["name"]))
-            c = existing_c.scalar_one_or_none()
-            if c:
-                comm_map[comm_data["name"]] = c
-            continue
-        c = Committee(
-            id=str(uuid.uuid4()),
-            name=comm_data["name"],
-            type=comm_data["type"],
-            entity=EntityType.BOTH,
-            charter=comm_data.get("charter"),
-            is_active=True,
-        )
-        db.add(c)
-        comm_map[comm_data["name"]] = c
-        created_comms += 1
-
-    await db.flush()
-
-    # Wire committee chairs per governance doc
-    CHAIR_ASSIGNMENTS = {
-        "Executive Committee":              ["Board Chair", "Vice Chair", "Treasurer", "Secretary"],
-        "Finance & Audit Committee":        ["Treasurer"],
-        "Development & Fundraising Committee": ["Development Chair"],
-        "Programs & Impact Committee":      ["Education Representative"],
-        "Governance & Nominations Committee": ["Board Chair"],
-        "Marketing & Communications Committee": ["Corporate Representative"],
-        "Facilities & Operations Committee": ["Technology & Innovation Director"],
+    INSTRUCTIONS = {
+        "thank_you":        ("Warm, specific thank-you for a recent gift. Reference the exact amount and what it funds. Include one concrete impact stat. Close with mission line.", 400),
+        "impact_report":    ("Show this donor how their cumulative giving has changed lives. Use specific program examples. Include youth served numbers. Invite them to visit NXS.", 600),
+        "renewal_ask":      ("Warm renewal appeal for a lapsed donor. Not pushy. Reference their history. Mention one new LPF program milestone. End with easy giving option.", 450),
+        "major_gift":       ("Major gift stewardship for a top-tier donor. Reference naming opportunity for the Replay Store, scholarship fund, or Skill Shot Academy space. Invite to exclusive tour.", 500),
+        "corporate_sponsor":("Corporate sponsor thank-you. Reference CSR impact, employee engagement opportunities, Foundation Card partnership, and logo placement. Include ROI data.", 500),
     }
-    memberships_created = 0
-    for comm_name, chairs in CHAIR_ASSIGNMENTS.items():
-        comm = comm_map.get(comm_name)
-        if not comm:
-            continue
-        for chair_name in chairs:
-            d = director_map.get(chair_name)
-            if not d:
-                continue
-            # Check if membership already exists
-            existing_m = await db.execute(
-                select(CommitteeMembership).where(
-                    and_(CommitteeMembership.director_id == d.id,
-                         CommitteeMembership.committee_id == comm.id)
-                )
-            )
-            if existing_m.scalar_one_or_none():
-                continue
-            cm = CommitteeMembership(
-                id=str(uuid.uuid4()),
-                director_id=d.id,
-                committee_id=comm.id,
-                is_chair=(chair_name == chairs[0]),
-                joined_at=today,
-            )
-            db.add(cm)
-            memberships_created += 1
+    instr, max_tok = INSTRUCTIONS[letter_type]
+    system = (
+        f"You are Shaun Marline, Executive Director of the Level Playing Field Foundation, Proctor MN. "
+        f"{instr} Sign as: Shaun Marline, Executive Director, Level Playing Field Foundation | "
+        f"#TimeToLevelUP | levelplayingfieldfoundation.org. Proper letter format. No JSON."
+    )
+    name = d.recognition_name or d.name
+    last_gift_line = f"Most recent gift: ${float(last_gift.amount):,.0f} on {last_gift.gift_date} ({last_gift.designation or 'general support'})\n" if last_gift else "First-time donor\n"
+    prompt = (
+        f"Donor: {name} ({d.donor_type}) | Tier: {d.tier.value}\n"
+        f"Total given: ${float(d.total_given or 0):,.0f} | Is recurring: {d.is_recurring}\n"
+        + last_gift_line +
+        f"Days since last gift: {_days_since(d.last_gift_date) or '—'}\n"
+        f"Giving interests: {d.giving_interests or 'general support'}\n"
+        f"LPF 5-yr target: $34.2M revenue, 20,000+ youth served, 38,000+ equipment pieces distributed"
+    )
+    try:
+        letter = await _claude(system, prompt, max_tokens=max_tok)
+        return {"type": letter_type, "donor": name, "letter": letter.strip()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 
+
+@router.post("/donors/batch-risk", response_model=DonorRiskResult)
+async def batch_donor_risk(current_user: User = Depends(require_role(UserRole.STAFF)), db: AsyncSession = Depends(get_db)):
+    import time
+    t0 = time.monotonic()
+    r = await db.execute(select(FoundationDonor).where(FoundationDonor.is_active == True))
+    donors = r.scalars().all()
+    system = "You are a nonprofit donor retention AI. Score lapse risk 0.0-1.0. Return ONLY {\"risk\": 0.0-1.0}."
+    scored = at_risk = lapsed = 0
+    for i in range(0, len(donors), 5):
+        batch = donors[i:i+5]
+        tasks = [_claude(system, json.dumps({"days_since": _days_since(d.last_gift_date) or 999, "total_given": float(d.total_given or 0), "tier": d.tier.value, "recurring": d.is_recurring}), max_tokens=40) for d in batch]
+        results = await asyncio.gather(*tasks, return_exceptions=True)
+        for d, raw in zip(batch, results):
+            scored += 1
+            if isinstance(raw, Exception):
+                continue
+            try:
+                risk = float(_parse_json(raw)["risk"])
+                d.churn_risk = risk
+                if risk >= 0.60: at_risk += 1
+                if (_days_since(d.last_gift_date) or 0) >= 365: lapsed += 1
+            except Exception:
+                pass
     await db.flush()
+    return DonorRiskResult(scored=scored, at_risk=at_risk, lapsed=lapsed, duration_ms=int((time.monotonic() - t0) * 1000))
 
+
+# ── Routes — AI Reports ───────────────────────────────────────────────────────
+
+@router.post("/report/impact")
+async def impact_report(
+    audience: str  = Query("grant_body", regex="^(grant_body|board|donors|public|irrrb|mn_deed)$"),
+    start_date: date = Query(default_factory=lambda: date.today().replace(month=1, day=1)),
+    end_date:   date = Query(default_factory=date.today),
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    LPF impact report for specific audiences including IRRRB and MN DEED grant bodies.
+    """
+    progs_r = await db.execute(select(FoundationProgram).where(and_(
+        FoundationProgram.start_date <= end_date, FoundationProgram.end_date >= start_date
+    )))
+    programs = progs_r.scalars().all()
+    youth = sum(p.youth_served for p in programs)
+    total_sub = sum(max(0, float(p.cost_per_participant) - float(p.participant_fee)) * p.enrolled for p in programs)
+    aw_r = await db.execute(select(func.count(ScholarshipAward.id), func.sum(ScholarshipAward.amount_awarded)).where(ScholarshipAward.award_date.between(start_date, end_date)))
+    sch_count, sch_value = aw_r.one()
+    raised_r = await db.execute(select(func.sum(DonorContribution.amount)).where(DonorContribution.gift_date.between(start_date, end_date)))
+    raised = float(raised_r.scalar() or 0)
+
+    AUDIENCE_INSTRUCTIONS = {
+        "grant_body":  "Write for a generic grant review committee. Formal, metric-rich, SMART outcomes. Headers: Executive Summary, Problem Statement, Program Impact, Financial Stewardship, Community Need, 5-Year Vision.",
+        "irrrb":       f"Write specifically for the Iron Range Resources & Rehabilitation Board (IRRRB). Emphasize Iron Range economic development, job creation ({'{100+ jobs by Year 5}'}), tourism infrastructure, regional youth retention, and the NXS campus as a regional economic anchor. Reference Phase 2 Skill Shot Academy as a destination asset.",
+        "mn_deed":     "Write specifically for MN DEED (Minnesota Department of Employment and Economic Development). Emphasize workforce development, community economic vitality, youth-to-workforce pipeline, job creation (100+ jobs), and the Foundation Card's local business ecosystem.",
+        "board":       "Write for the LPF Board of Directors. Strategic, financial, governance-focused. Cover Phase 1 performance, Phase 2 readiness, program ratio (85%), and 3 board priorities.",
+        "donors":      "Write for donors. Warm, story-driven. Lead with a child's experience in the Iron Range, show how their gift unlocked it. Close with Phase 2 vision and naming opportunities.",
+        "public":      "Write for the community / social media. Energetic, proud, Iron Range voice. Show LPF as the heart of the region's youth sports ecosystem. Use #TimeToLevelUP.",
+    }
+    ctx = {
+        "organization": "Level Playing Field Foundation (NXS Foundation Inc., 501c3)",
+        "ed": "Shaun Marline, Executive Director",
+        "location": "Proctor, MN (St. Louis County) — Iron Range / Duluth-Superior region",
+        "period": f"{start_date} to {end_date}",
+        "youth_served": youth, "programs_run": len(programs),
+        "scholarships_awarded": sch_count or 0,
+        "scholarship_value": round(float(sch_value or 0), 0),
+        "subsidy_deployed": round(total_sub, 0),
+        "donor_raised": round(raised, 0),
+        "mission": "Every Kid. Every Sport. Every Opportunity.",
+        "5yr_revenue_target": "34.2M", "5yr_youth_target": "20,000+",
+        "5yr_equipment": "38,000+ pieces", "jobs_created": "100+ by Year 5",
+        "phase2": "Skill Shot Academy — $4.65M investment, Year 3 launch, $3.8M Year 1 revenue",
+        "puttview": "Exclusive PuttView AR installation within 200 miles — 137% ROI",
+        "program_service_ratio": "85% (IRS best practice)",
+    }
+    system = (
+        f"You are Shaun Marline, Executive Director of {LPF_CONTEXT} "
+        f"{AUDIENCE_INSTRUCTIONS[audience]} "
+        "Write 4-6 paragraphs. Specific with data. Reference 70% youth dropout statistic. No JSON."
+    )
+    try:
+        report = await _claude(system, json.dumps(ctx), max_tokens=1500)
+        return {"period": f"{start_date} – {end_date}", "audience": audience, "report": report.strip(), "data": ctx, "generated_at": datetime.utcnow().isoformat()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/report/grant-alignment")
+async def grant_alignment_report(
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Maps LPF programs to open grants (IRRRB, MN DEED, LCCMR, GMRPTC + others)."""
+    progs_r  = await db.execute(select(FoundationProgram).where(FoundationProgram.is_active == True))
+    programs = progs_r.scalars().all()
+    grants_r = await db.execute(select(Grant))
+    grants   = grants_r.scalars().all()
+    open_grants = [g for g in grants if g.status not in (GrantStatus.AWARDED, GrantStatus.DECLINED)]
+
+    prog_summary = [{"name": p.name, "category": p.category.value, "sport": p.sport, "youth_served": p.youth_served} for p in programs]
+    funder_context = "\n".join([f"- {funder}: {desc}" for funder, desc in LPF_GRANT_FUNDERS.items()])
+
+    system = (
+        f"You are the grant strategy AI for {LPF_CONTEXT} "
+        "Match Foundation programs to open grants and known regional funders. "
+        "Return ONLY valid JSON: list of alignment objects with keys: "
+        "grant_name, funder, match_score (0.0-1.0), programs_aligned (list), "
+        "narrative_hook (1 sentence), action ('apply now'/'prepare'/'already funded'). "
+        "Include 5-8 strongest. No preamble."
+    )
+    prompt = (
+        f"Active LPF programs: {json.dumps(prog_summary)}\n\n"
+        f"Key regional/national funders and their priorities:\n{funder_context}\n\n"
+        f"Open tracked grants: {json.dumps([{'name': g.name, 'funder': g.funder, 'amount': float(g.amount_requested or 0), 'status': g.status.value} for g in open_grants[:10]])}"
+    )
+    try:
+        raw = await _claude(system, prompt, max_tokens=1000)
+        items = _parse_json(raw)
+        return {"alignments": items, "generated_at": datetime.utcnow().isoformat()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/grant-proposal/{funder}")
+async def grant_proposal_section(
+    funder: str,
+    section: str = Query("full", regex="^(full|executive_summary|problem_statement|program_narrative|budget_narrative|evaluation)$"),
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Claude writes a specific grant proposal section targeted to a specific funder.
+    Funders: IRRRB, MN_DEED, LCCMR, GMRPTC, Community_Foundation, Otto_Bremer
+    """
+    funder_key = funder.replace("_", " ").upper()
+    funder_desc = LPF_GRANT_FUNDERS.get(funder.replace("_", " "), f"Regional funder — {funder}")
+
+    progs_r = await db.execute(select(FoundationProgram).where(FoundationProgram.is_active == True))
+    programs = progs_r.scalars().all()
+    youth = sum(p.youth_served for p in programs)
+
+    SECTION_INSTRUCTIONS = {
+        "executive_summary": "Write a 1-page executive summary (250-300 words). Lead with the problem, solution, and impact numbers. End with funding ask.",
+        "problem_statement":  "Write a 2-paragraph problem statement. Lead with the 70% youth dropout statistic, cost barriers ($1,000-$3,500/yr/child), and the Iron Range's lack of comparable equity organizations within 60 miles.",
+        "program_narrative":  "Write a 3-paragraph program narrative covering the 5 integrated programs, Phase 1 operations, and Phase 2 Skill Shot Academy. Be specific about capacity, reach, and subsidy.",
+        "budget_narrative":   "Write a budget narrative explaining Phase 1 ($1.847M) and Phase 2 ($4.65M) financing. Explain 85% program service ratio, diversified revenue streams, and how grant funds will be deployed.",
+        "evaluation":         "Write an evaluation plan section. Include SMART outcomes: youth served (2,000 Yr1 → 20,000 Yr5), equipment pieces (5,000 → 38,000), scholarships (500+/yr), Foundation Card members (1,350 → 4,500), jobs created (35 → 100+).",
+        "full":               "Write a complete grant proposal with all sections: Executive Summary, Organization Background, Problem Statement, Program Narrative, Evaluation Plan, Budget Narrative, and Conclusion.",
+    }
+
+    system = (
+        f"You are the grant writer for {LPF_CONTEXT} "
+        f"You are writing a grant proposal to {funder_key}: {funder_desc}. "
+        f"{SECTION_INSTRUCTIONS[section]} "
+        "Reference actual data. Be persuasive and mission-aligned. No JSON."
+    )
+    prompt = (
+        f"Funder: {funder_key}\nSection: {section}\n"
+        f"Youth served YTD: {youth}\nActive programs: {len(programs)}\n"
+        f"Phase 1 annual revenue: $1,847,000 | Phase 2 investment: $4,650,000\n"
+        f"5-year combined revenue: $34.2M | 5-year net income: $11.5M\n"
+        f"PuttView AR: exclusive within 200 miles — 137% ROI, $153K/yr\n"
+        f"Sports served: Flag football, soccer, lacrosse, volleyball, softball, basketball, pickleball, robotics"
+    )
+    try:
+        proposal = await _claude(system, prompt, max_tokens=2000)
+        return {"funder": funder, "section": section, "proposal": proposal.strip(), "generated_at": datetime.utcnow().isoformat()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/story/{app_id}")
+async def recipient_story(
+    app_id: str,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Claude writes a compelling LPF recipient story for grant reports and donor newsletters."""
+    app = await db.get(ScholarshipApplication, app_id)
+    if not app:
+        raise HTTPException(status_code=404, detail="Application not found")
+    system = (
+        f"You are the storyteller for {LPF_CONTEXT} "
+        "Write a compelling 2-3 paragraph recipient story for a grant report or donor newsletter. "
+        "Set the scene in the Iron Range / Duluth-Superior region. "
+        "Lead with the youth's situation and the cost barrier they faced, "
+        "then how the LPF scholarship or equipment changed their access, "
+        "then a forward-looking close about their future. "
+        "Write with warmth and dignity. Use first name only for privacy. No JSON."
+    )
+    prompt = (
+        f"First name: {app.applicant_name.split()[0]}\n"
+        f"Age: {app.applicant_age or '—'} | Sport: {app.sport}\n"
+        f"School: {app.school or 'local school'} | Grade: {app.grade or '—'}\n"
+        f"Type: {app.scholarship_type.value.replace('_', ' ')}\n"
+        f"Essay: {(app.essay or 'A young athlete from the Iron Range who deserves the chance to play.')[:400]}"
+    )
+    try:
+        story = await _claude(system, prompt, max_tokens=500)
+        return {"application_id": app_id, "story": story.strip(), "generated_at": datetime.utcnow().isoformat()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.get("/impact")
+async def impact_metrics(
+    start_date: date = Query(default_factory=lambda: date.today().replace(month=1, day=1)),
+    end_date:   date = Query(default_factory=date.today),
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    progs_r = await db.execute(select(FoundationProgram).where(and_(FoundationProgram.start_date <= end_date, FoundationProgram.end_date >= start_date)))
+    programs = progs_r.scalars().all()
+    youth = sum(p.youth_served for p in programs)
+    total_sub = sum(max(0, float(p.cost_per_participant) - float(p.participant_fee)) * p.enrolled for p in programs)
+    aw_r = await db.execute(select(func.count(ScholarshipAward.id), func.sum(ScholarshipAward.amount_awarded)).where(ScholarshipAward.award_date.between(start_date, end_date)))
+    sch_count, sch_value = aw_r.one()
+    raised_r = await db.execute(select(func.sum(DonorContribution.amount)).where(DonorContribution.gift_date.between(start_date, end_date)))
+    raised = float(raised_r.scalar() or 0)
+    grants_r = await db.execute(select(func.sum(Grant.amount_awarded)).where(and_(Grant.status == GrantStatus.AWARDED, Grant.deadline.between(start_date, end_date))))
+    grant_income = float(grants_r.scalar() or 0)
+    total_income = raised + grant_income
     return {
-        "created_directors":   created_dirs,
-        "created_committees":  created_comms,
-        "memberships_created": memberships_created,
-        "board_structure":     "15-17 members (11 voting + 4 advisory + 2 youth reps)",
-        "give_get":            "$2,500 minimum per director annually",
-        "dei_targets":         LPF_BOARD_DEI,
-        "tech_stack":          {"program_mgmt": "SportsKey", "fundraising": "OneCause",
-                                "ecommerce": "WooCommerce", "accounting": "QuickBooks",
-                                "payments": "Stripe", "golf": "TrackMan", "putting_ar": "PuttView AR (EXCLUSIVE)"},
+        "period": f"{start_date} – {end_date}",
+        "youth_served": youth,
+        "programs_run": len(programs),
+        "unique_sports": len(set(p.sport for p in programs if p.sport)),
+        "scholarship_awards": sch_count or 0,
+        "scholarship_value": round(float(sch_value or 0), 2),
+        "subsidy_deployed": round(total_sub, 2),
+        "avg_subsidy_per_youth": round(total_sub / max(youth, 1), 2),
+        "donor_raised": round(raised, 2),
+        "grant_income": round(grant_income, 2),
+        "donor_funded_pct": round(raised / max(total_income, 1) * 100, 1),
+        "grant_funded_pct": round(grant_income / max(total_income, 1) * 100, 1),
+        "program_service_ratio": 0.85,
+        "five_year_targets": FIVE_YEAR_TARGETS,
+        "phase1_monthly_model": PHASE1_MONTHLY_TARGETS,
+        "phase2_monthly_model": PHASE2_MONTHLY,
     }
+
+
+@router.post("/equity-analysis")
+async def equity_analysis(
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    progs_r = await db.execute(select(FoundationProgram).where(FoundationProgram.is_active == True))
+    programs = progs_r.scalars().all()
+    apps_r  = await db.execute(select(ScholarshipApplication))
+    apps    = apps_r.scalars().all()
+    from collections import Counter
+    sport_c = Counter(a.sport for a in apps)
+    age_dist = [a.applicant_age for a in apps if a.applicant_age]
+    free_lunch_pct = round(sum(1 for a in apps if a.free_lunch) / len(apps) * 100, 1) if apps else 0
+    ctx = {
+        "active_programs": len(programs),
+        "youth_served": sum(p.youth_served for p in programs),
+        "sports_covered": list(set(p.sport for p in programs if p.sport)),
+        "total_subsidy": sum(max(0, float(p.cost_per_participant)-float(p.participant_fee))*p.enrolled for p in programs),
+        "scholarship_apps_by_sport": dict(sport_c.most_common(8)),
+        "avg_applicant_age": round(sum(age_dist)/len(age_dist), 1) if age_dist else None,
+        "free_lunch_qualifier_pct": free_lunch_pct,
+        "adaptive_programs": sum(1 for p in programs if p.category == ProgramCategory.ADAPTIVE_SPORTS),
+        "youth_dropout_problem": "70% of youth quit sports by age 13 — cost is #1 barrier",
+        "regional_gap": "No comparable organization within 60 miles",
+        "lpf_target_sports": ["flag football","soccer","lacrosse","volleyball","softball","basketball","pickleball","robotics"],
+    }
+    system = (
+        f"You are the equity analyst for {LPF_CONTEXT} "
+        "Analyze program reach and identify gaps. Return ONLY valid JSON: "
+        '{"equity_score": 0.0-1.0, "strengths": ["string"], "gaps": ["string"], '
+        '"recommendations": ["string"], "narrative": "2-3 paragraph equity analysis", '
+        '"grant_talking_points": ["string — specific to IRRRB/DEED/LCCMR audiences"]}. No preamble.'
+    )
+    try:
+        raw = await _claude(system, json.dumps(ctx), max_tokens=800)
+        data = _parse_json(raw)
+        return {**data, "data_inputs": ctx, "generated_at": datetime.utcnow().isoformat()}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))

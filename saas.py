@@ -1,898 +1,977 @@
 """
-SportAI Suite — SaaS Platform Router
+AI Tournament Scheduler — NXS National Complex
 
-Handles multi-tenant onboarding, Stripe subscriptions, API key management,
-and platform administration. This is the commercial layer that sits above
-the NXS operational modules.
+The core intelligence module. Claude generates complete, conflict-free
+tournament schedules optimized for:
+  - Court/field utilization (minimize idle courts)
+  - Team rest windows (enforce configurable minimum gaps)
+  - Revenue maximization (prime time courts for finals)
+  - Fairness (balanced pool seeding, equitable court rotation)
+  - Operator flexibility (arbitrary start/end hours, court count)
 
-PRICING TIERS (Stripe Products)
-  Starter      $299/mo   — 1 facility, core modules, 500 AI calls/mo, 5 users
-  Professional $599/mo   — Multi-facility, ALL AI modules, 2,000 AI calls/mo, 20 users
-  Enterprise   $1,499/mo — White-label, unlimited calls, unlimited users, SLA, priority support
-  NXS Original Custom    — The actual NXS build (Nexus Domes Inc., partner pricing)
+Endpoints:
+  POST   /api/tournaments/                    → create tournament (staff+)
+  GET    /api/tournaments/                    → list tournaments (staff+)
+  GET    /api/tournaments/{id}                → tournament detail
+  PATCH  /api/tournaments/{id}                → update metadata (staff+)
+  DELETE /api/tournaments/{id}                → cancel (admin)
 
-ENDPOINTS
-  Public (no auth):
-    POST /api/saas/signup              → Create tenant + first user + start trial
-    GET  /api/saas/pricing             → Return plan details + Stripe price IDs
-    POST /api/saas/webhook/stripe      → Stripe event handler
+  POST   /api/tournaments/{id}/teams          → register team
+  GET    /api/tournaments/{id}/teams          → list teams
+  DELETE /api/tournaments/{id}/teams/{tid}    → remove team (staff+)
 
-  Auth required:
-    GET  /api/saas/me/tenant           → Current user's tenant info
-    POST /api/saas/billing/portal      → Stripe Customer Portal link
-    POST /api/saas/billing/subscribe   → Subscribe to a plan
-    POST /api/saas/billing/cancel      → Cancel subscription
-    GET  /api/saas/billing/usage       → AI usage this billing period
+  POST   /api/tournaments/{id}/generate       → AI schedule generation (staff+)
+  GET    /api/tournaments/{id}/schedule       → full schedule view
+  GET    /api/tournaments/{id}/bracket        → bracket structure
+  PATCH  /api/tournaments/{id}/games/{gid}    → update game score/status (staff+)
 
-    GET  /api/saas/api-keys            → List tenant API keys
-    POST /api/saas/api-keys            → Create new API key (raw key shown ONCE)
-    DELETE /api/saas/api-keys/{id}     → Revoke API key
-
-    GET  /api/saas/users               → List tenant users
-    POST /api/saas/users/invite        → Invite user to tenant (sends email)
-    PATCH /api/saas/users/{id}/role    → Change user role in tenant
-    DELETE /api/saas/users/{id}        → Remove user from tenant
-
-  Super-admin only (/api/saas/admin/*):
-    GET  /api/saas/admin/tenants       → All tenants + MRR
-    GET  /api/saas/admin/tenants/{id}  → Tenant detail
-    PATCH /api/saas/admin/tenants/{id} → Update tenant plan/status
-    GET  /api/saas/admin/mrr           → MRR dashboard
-    POST /api/saas/admin/impersonate/{tenant_id} → Generate impersonation token
+  GET    /api/tournaments/{id}/revenue        → revenue projection + actuals
+  GET    /api/tournaments/stats               → portfolio KPIs (staff+)
 """
 
-from fastapi import APIRouter, Depends, HTTPException, Header, Request, status, BackgroundTasks
-from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
+from fastapi import APIRouter, Depends, HTTPException, Query, status, BackgroundTasks
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_, update
-from pydantic import BaseModel, Field, EmailStr
-from datetime import datetime, timedelta, timezone, date
+from sqlalchemy import select, and_, func
+from pydantic import BaseModel, Field
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from typing import Optional
-import hashlib
-import secrets
-import string
-import uuid
+import anthropic
 import json
-import stripe
+import uuid
+import math
 
 from core.database import get_db
-from core.auth import get_current_user, require_role, hash_password, create_access_token, verify_password
+from core.auth import require_role, get_current_user
 from core.config import settings
-from models.user import User, UserRole, Tenant, TenantUser, APIKey, APIKeyScope, PlanTier, TenantStatus, UsageEvent
+from models.user import User, UserRole
+from models.domain import (
+    Tournament, TournamentFormat, TournamentStatus,
+    TournamentTeam, TournamentGame, GameStatus,
+    Facility,
+)
 
 router = APIRouter()
+claude_client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
 
-# ── Stripe setup ──────────────────────────────────────────────────────────────
 
-stripe.api_key = settings.STRIPE_SECRET_KEY
+# ── AI helper ─────────────────────────────────────────────────────────────────
 
-# Plan configuration — set your Stripe Price IDs here
-PLANS = {
-    PlanTier.STARTER: {
-        "name":              "Starter",
-        "price_monthly":     299_00,      # cents
-        "price_annual":      2_990_00,    # cents (2 months free)
-        "stripe_price_monthly": "",       # set: price_XXXX from Stripe dashboard
-        "stripe_price_annual":  "",
-        "max_users":         5,
-        "max_facilities":    1,
-        "max_ai_calls":      500,
-        "features": [
-            "1 facility",
-            "Core booking & scheduling",
-            "Basic analytics",
-            "500 AI calls/month",
-            "5 team members",
-            "Email support",
-        ],
-        "modules": ["bookings", "members", "events", "facilities", "reports"],
-    },
-    PlanTier.PROFESSIONAL: {
-        "name":              "Professional",
-        "price_monthly":     599_00,
-        "price_annual":      5_990_00,
-        "stripe_price_monthly": "",
-        "stripe_price_annual":  "",
-        "max_users":         20,
-        "max_facilities":    5,
-        "max_ai_calls":      2000,
-        "features": [
-            "Up to 5 facilities",
-            "ALL AI modules (8 modules)",
-            "Tournament Scheduler AI",
-            "Court & Turf AI + Heatmap",
-            "Membership AI + Churn Scoring",
-            "Replay AI + Activity Feed",
-            "Board & Committee AI",
-            "Weather AI",
-            "2,000 AI calls/month",
-            "20 team members",
-            "API access",
-            "Priority support",
-        ],
-        "modules": ["all"],
-    },
-    PlanTier.ENTERPRISE: {
-        "name":              "Enterprise",
-        "price_monthly":     1_499_00,
-        "price_annual":      14_990_00,
-        "stripe_price_monthly": "",
-        "stripe_price_annual":  "",
-        "max_users":         -1,         # unlimited
-        "max_facilities":    -1,
-        "max_ai_calls":      -1,         # unlimited
-        "features": [
-            "Unlimited facilities",
-            "Unlimited AI calls",
-            "Unlimited team members",
-            "White-label branding",
-            "Custom domain",
-            "Business Plan AI builder",
-            "Org Structure & NGP Development AI",
-            "Foundation AI (501c3 module)",
-            "Dedicated onboarding",
-            "SLA guarantee",
-            "Slack / dedicated support channel",
-            "Custom contract",
-        ],
-        "modules": ["all", "white_label", "org_ai", "foundation_ai"],
-    },
+async def _claude(system: str, prompt: str, max_tokens: int = 4000) -> str:
+    msg = claude_client.messages.create(
+        model=settings.CLAUDE_MODEL,
+        max_tokens=max_tokens,
+        system=system,
+        messages=[{"role": "user", "content": prompt}],
+    )
+    return msg.content[0].text
+
+
+# ── Pydantic schemas ──────────────────────────────────────────────────────────
+
+class TournamentCreate(BaseModel):
+    name:               str              = Field(..., min_length=1, max_length=255)
+    sport:              str              = Field(..., max_length=100)
+    format:             TournamentFormat
+    facility_id:        Optional[str]    = None
+    start_date:         date
+    end_date:           date
+    max_teams:          int              = Field(16, ge=2, le=256)
+    pool_count:         Optional[int]    = Field(None, ge=2, le=32)
+    courts_available:   int              = Field(4, ge=1, le=32)
+    game_duration_mins: int              = Field(60, ge=15, le=240)
+    break_mins:         int              = Field(15, ge=0, le=60)
+    start_hour:         int              = Field(8, ge=5, le=14)
+    end_hour:           int              = Field(20, ge=14, le=23)
+    entry_fee:          Decimal          = Field(Decimal("0"), ge=0)
+    organizer_name:     Optional[str]    = None
+    organizer_email:    Optional[str]    = None
+    notes:              Optional[str]    = None
+
+
+class TournamentUpdate(BaseModel):
+    name:             Optional[str]               = None
+    status:           Optional[TournamentStatus]  = None
+    courts_available: Optional[int]               = None
+    entry_fee:        Optional[Decimal]           = None
+    organizer_name:   Optional[str]               = None
+    organizer_email:  Optional[str]               = None
+    notes:            Optional[str]               = None
+
+
+class TeamCreate(BaseModel):
+    name:          str           = Field(..., min_length=1, max_length=255)
+    contact_name:  Optional[str] = None
+    contact_email: Optional[str] = None
+    seed:          Optional[int] = None
+
+
+class GameScoreUpdate(BaseModel):
+    score_a:   int              = Field(..., ge=0)
+    score_b:   int              = Field(..., ge=0)
+    status:    GameStatus       = GameStatus.COMPLETED
+    notes:     Optional[str]    = None
+
+
+class TournamentResponse(BaseModel):
+    id:                    str
+    name:                  str
+    sport:                 str
+    format:                TournamentFormat
+    status:                TournamentStatus
+    facility_id:           Optional[str]
+    start_date:            date
+    end_date:              date
+    duration_days:         int
+    max_teams:             int
+    registered_teams:      int
+    pool_count:            Optional[int]
+    courts_available:      int
+    game_duration_mins:    int
+    break_mins:            int
+    start_hour:            int
+    end_hour:              int
+    entry_fee:             float
+    revenue_projected:     Optional[float]
+    revenue_actual:        Optional[float]
+    ai_generated_at:       Optional[datetime]
+    ai_optimization_notes: Optional[str]
+    organizer_name:        Optional[str]
+    organizer_email:       Optional[str]
+    has_schedule:          bool
+
+    model_config = {"from_attributes": True}
+
+
+class TeamResponse(BaseModel):
+    id:             str
+    tournament_id:  str
+    name:           str
+    contact_name:   Optional[str]
+    contact_email:  Optional[str]
+    pool_number:    Optional[int]
+    seed:           Optional[int]
+    wins:           int
+    losses:         int
+    ties:           int
+    points_for:     int
+    points_against: int
+    point_diff:     int
+    eliminated:     bool
+
+    model_config = {"from_attributes": True}
+
+
+class GameResponse(BaseModel):
+    id:               str
+    round_name:       str
+    round_number:     int
+    game_number:      int
+    bracket_position: Optional[str]
+    court_number:     int
+    team_a_name:      Optional[str]
+    team_b_name:      Optional[str]
+    scheduled_start:  datetime
+    scheduled_end:    datetime
+    score_a:          Optional[int]
+    score_b:          Optional[int]
+    winner_name:      Optional[str]
+    status:           GameStatus
+
+
+class ScheduleDay(BaseModel):
+    date:         str
+    games:        list[GameResponse]
+    courts_used:  int
+    total_games:  int
+
+
+class FullSchedule(BaseModel):
+    tournament_id:   str
+    tournament_name: str
+    format:          TournamentFormat
+    days:            list[ScheduleDay]
+    total_games:     int
+    ai_notes:        Optional[str]
+
+
+class BracketRound(BaseModel):
+    round_name:   str
+    round_number: int
+    games:        list[GameResponse]
+
+
+class BracketView(BaseModel):
+    tournament_id:   str
+    tournament_name: str
+    format:          TournamentFormat
+    rounds:          list[BracketRound]
+
+
+class RevenueProjection(BaseModel):
+    tournament_id:      str
+    tournament_name:    str
+    entry_fee:          float
+    registered_teams:   int
+    registration_rev:   float
+    concession_estimate: float
+    parking_estimate:   float
+    spectator_estimate: float
+    total_projected:    float
+    total_actual:       Optional[float]
+    roi_pct:            Optional[float]
+
+
+class TournamentStats(BaseModel):
+    total_tournaments:    int
+    active_tournaments:   int
+    upcoming_tournaments: int
+    completed_tournaments: int
+    total_teams_ytd:      int
+    total_revenue_ytd:    float
+    avg_teams_per_event:  float
+    most_popular_sport:   Optional[str]
+    most_popular_format:  Optional[str]
+
+
+# ── Helpers ───────────────────────────────────────────────────────────────────
+
+async def _team_name_map(db: AsyncSession, tournament_id: str) -> dict[str, str]:
+    result = await db.execute(
+        select(TournamentTeam).where(TournamentTeam.tournament_id == tournament_id)
+    )
+    return {t.id: t.name for t in result.scalars().all()}
+
+
+def _to_tournament_response(t: Tournament, team_count: int = 0) -> TournamentResponse:
+    return TournamentResponse(
+        id=t.id,
+        name=t.name,
+        sport=t.sport,
+        format=t.format,
+        status=t.status,
+        facility_id=t.facility_id,
+        start_date=t.start_date,
+        end_date=t.end_date,
+        duration_days=max(1, (t.end_date - t.start_date).days + 1),
+        max_teams=t.max_teams,
+        registered_teams=team_count,
+        pool_count=t.pool_count,
+        courts_available=t.courts_available,
+        game_duration_mins=t.game_duration_mins,
+        break_mins=t.break_mins,
+        start_hour=t.start_hour,
+        end_hour=t.end_hour,
+        entry_fee=float(t.entry_fee or 0),
+        revenue_projected=float(t.revenue_projected) if t.revenue_projected else None,
+        revenue_actual=float(t.revenue_actual) if t.revenue_actual else None,
+        ai_generated_at=t.ai_generated_at,
+        ai_optimization_notes=t.ai_optimization_notes,
+        organizer_name=t.organizer_name,
+        organizer_email=t.organizer_email,
+        has_schedule=bool(t.ai_schedule),
+    )
+
+
+def _to_team_response(t: TournamentTeam) -> TeamResponse:
+    return TeamResponse(
+        id=t.id,
+        tournament_id=t.tournament_id,
+        name=t.name,
+        contact_name=t.contact_name,
+        contact_email=t.contact_email,
+        pool_number=t.pool_number,
+        seed=t.seed,
+        wins=t.wins,
+        losses=t.losses,
+        ties=t.ties,
+        points_for=t.points_for,
+        points_against=t.points_against,
+        point_diff=(t.points_for or 0) - (t.points_against or 0),
+        eliminated=t.eliminated,
+    )
+
+
+def _to_game_response(g: TournamentGame, name_map: dict) -> GameResponse:
+    return GameResponse(
+        id=g.id,
+        round_name=g.round_name,
+        round_number=g.round_number,
+        game_number=g.game_number,
+        bracket_position=g.bracket_position,
+        court_number=g.court_number,
+        team_a_name=name_map.get(g.team_a_id) if g.team_a_id else "TBD",
+        team_b_name=name_map.get(g.team_b_id) if g.team_b_id else "TBD",
+        scheduled_start=g.scheduled_start,
+        scheduled_end=g.scheduled_end,
+        score_a=g.score_a,
+        score_b=g.score_b,
+        winner_name=name_map.get(g.winner_id) if g.winner_id else None,
+        status=g.status,
+    )
+
+
+# ── AI Schedule Generation ────────────────────────────────────────────────────
+
+def _build_schedule_prompt(tournament: Tournament, teams: list[TournamentTeam]) -> tuple[str, str]:
+    """Construct the system + user prompts for Claude schedule generation."""
+
+    slot_mins = tournament.game_duration_mins + tournament.break_mins
+    day_mins = (tournament.end_hour - tournament.start_hour) * 60
+    slots_per_court_per_day = day_mins // slot_mins
+    total_daily_capacity = slots_per_court_per_day * tournament.courts_available
+    n_teams = len(teams)
+    n_days = max(1, (tournament.end_date - tournament.start_date).days + 1)
+
+    # Compute games required by format
+    if tournament.format == TournamentFormat.ROUND_ROBIN:
+        games_needed = (n_teams * (n_teams - 1)) // 2
+    elif tournament.format == TournamentFormat.SINGLE_ELIMINATION:
+        games_needed = n_teams - 1
+    elif tournament.format == TournamentFormat.DOUBLE_ELIMINATION:
+        games_needed = (n_teams - 1) * 2
+    elif tournament.format == TournamentFormat.POOL_PLAY_ONLY:
+        pools = tournament.pool_count or max(2, n_teams // 4)
+        teams_per_pool = math.ceil(n_teams / pools)
+        games_needed = pools * ((teams_per_pool * (teams_per_pool - 1)) // 2)
+    else:  # POOL_PLAY_BRACKET
+        pools = tournament.pool_count or max(2, n_teams // 4)
+        teams_per_pool = math.ceil(n_teams / pools)
+        pool_games = pools * ((teams_per_pool * (teams_per_pool - 1)) // 2)
+        bracket_teams = pools * 2  # top 2 from each pool advance
+        bracket_games = bracket_teams - 1
+        games_needed = pool_games + bracket_games
+
+    team_list = [
+        {"id": t.id, "name": t.name, "seed": t.seed, "pool": t.pool_number}
+        for t in teams
+    ]
+
+    system = """You are the NXS SportAI Tournament Scheduling Engine for NXS National Complex, Proctor MN.
+Your job is to generate a complete, conflict-free tournament schedule optimized for:
+1. Court utilization — keep all courts active; minimize idle time
+2. Team rest windows — no team plays twice within 60 minutes
+3. Revenue optimization — schedule finals/semis in prime evening hours
+4. Fairness — balanced court rotation; no team uses same court consecutively
+5. Operator ease — clean logical round progression, clear labeling
+
+Return ONLY a valid JSON object with this exact structure (no markdown, no preamble):
+{
+  "optimization_notes": "string — 2-3 sentences explaining key scheduling decisions",
+  "warnings": ["any constraint violations or scheduling notes"],
+  "rounds": [
+    {
+      "round_number": 1,
+      "round_name": "Pool A",
+      "games": [
+        {
+          "game_number": 1,
+          "bracket_position": "A1",
+          "court_number": 1,
+          "team_a_id": "uuid",
+          "team_b_id": "uuid",
+          "scheduled_start": "2026-06-01T08:00:00",
+          "scheduled_end": "2026-06-01T09:00:00",
+          "notes": ""
+        }
+      ]
+    }
+  ]
 }
 
-TRIAL_DAYS = 14
+All scheduled_start/end must be ISO 8601 datetime strings.
+Court numbers run 1 through courts_available.
+Ensure no team has two games with overlapping or insufficient rest time (<60 min gap).
+For elimination rounds, use team_a_id and team_b_id as null with bracket_position like 'W1vW2' to indicate matchup source."""
 
-# ── Helper functions ──────────────────────────────────────────────────────────
+    user = f"""Tournament Configuration:
+- Name: {tournament.name}
+- Sport: {tournament.sport}
+- Format: {tournament.format.value}
+- Start Date: {tournament.start_date} (Day 1 starts at {tournament.start_hour}:00)
+- End Date: {tournament.end_date} (Last game by {tournament.end_hour}:00)
+- Total Days: {n_days}
+- Courts Available: {tournament.courts_available}
+- Game Duration: {tournament.game_duration_mins} minutes
+- Break Between Games (same court): {tournament.break_mins} minutes
+- Slots per court per day: {slots_per_court_per_day}
+- Total daily capacity: {total_daily_capacity} games
+- Pool Count: {tournament.pool_count or 'auto'}
+- Games Required: ~{games_needed}
 
-def _generate_api_key() -> tuple[str, str, str]:
-    """Returns (raw_key, key_hash, key_prefix)."""
-    raw = "sk_live_" + secrets.token_urlsafe(32)
-    key_hash   = hashlib.sha256(raw.encode()).hexdigest()
-    key_prefix = raw[:16] + "..."
-    return raw, key_hash, key_prefix
+Teams ({n_teams} registered):
+{json.dumps(team_list, indent=2)}
+
+Generate the complete schedule for all rounds."""
+
+    return system, user
 
 
-def _hash_api_key(raw: str) -> str:
-    return hashlib.sha256(raw.encode()).hexdigest()
+async def _persist_schedule(
+    db: AsyncSession,
+    tournament: Tournament,
+    schedule_data: dict,
+    teams: list[TournamentTeam],
+) -> None:
+    """Parse Claude's JSON schedule and write TournamentGame rows."""
+
+    # Clear any existing games
+    existing = await db.execute(
+        select(TournamentGame).where(TournamentGame.tournament_id == tournament.id)
+    )
+    for g in existing.scalars().all():
+        await db.delete(g)
+
+    team_id_set = {t.id for t in teams}
+    game_num_global = 0
+
+    for rnd in schedule_data.get("rounds", []):
+        round_number = rnd.get("round_number", 1)
+        round_name   = rnd.get("round_name", f"Round {round_number}")
+
+        for g in rnd.get("games", []):
+            game_num_global += 1
+            team_a = g.get("team_a_id")
+            team_b = g.get("team_b_id")
+
+            # Validate team IDs exist
+            if team_a and team_a not in team_id_set:
+                team_a = None
+            if team_b and team_b not in team_id_set:
+                team_b = None
+
+            start_dt = datetime.fromisoformat(g["scheduled_start"])
+            end_dt   = datetime.fromisoformat(g["scheduled_end"])
+
+            game = TournamentGame(
+                id=str(uuid.uuid4()),
+                tournament_id=tournament.id,
+                round_name=round_name,
+                round_number=round_number,
+                game_number=g.get("game_number", game_num_global),
+                bracket_position=g.get("bracket_position"),
+                court_number=g.get("court_number", 1),
+                team_a_id=team_a,
+                team_b_id=team_b,
+                scheduled_start=start_dt,
+                scheduled_end=end_dt,
+                notes=g.get("notes"),
+                status=GameStatus.SCHEDULED,
+            )
+            db.add(game)
+
+    # Assign pools to teams if pool play format
+    fmt = tournament.format
+    if fmt in (TournamentFormat.POOL_PLAY_BRACKET, TournamentFormat.POOL_PLAY_ONLY):
+        pools = tournament.pool_count or max(2, len(teams) // 4)
+        for i, team in enumerate(teams):
+            team.pool_number = (i % pools) + 1
+
+    # Update tournament revenue projection
+    n_teams = len(teams)
+    entry_rev = float(tournament.entry_fee or 0) * n_teams
+    concession = n_teams * 8 * 12.0        # 8 players × $12 avg spend
+    spectator  = n_teams * 15 * 8.0        # 15 spectators/team × $8 parking
+    tournament.revenue_projected = Decimal(str(round(entry_rev + concession + spectator, 2)))
 
 
-async def _get_tenant_from_api_key(db: AsyncSession, raw_key: str) -> Optional[tuple[Tenant, APIKey]]:
-    """Validate an API key and return its tenant. Updates last_used_at."""
-    key_hash = _hash_api_key(raw_key)
-    r = await db.execute(
-        select(APIKey).where(
-            and_(APIKey.key_hash == key_hash, APIKey.is_active == True)
+# ── Routes ────────────────────────────────────────────────────────────────────
+
+@router.get("/stats", response_model=TournamentStats)
+async def tournament_stats(
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    result = await db.execute(select(Tournament))
+    tournaments = result.scalars().all()
+
+    today = date.today()
+    year_start = today.replace(month=1, day=1)
+    active   = [t for t in tournaments if t.status == TournamentStatus.IN_PROGRESS]
+    upcoming = [t for t in tournaments if t.start_date > today and t.status not in (TournamentStatus.CANCELLED,)]
+    completed = [t for t in tournaments if t.status == TournamentStatus.COMPLETED]
+
+    teams_result = await db.execute(select(func.count(TournamentTeam.id)))
+    total_teams = teams_result.scalar() or 0
+
+    rev_ytd = sum(
+        float(t.revenue_actual or 0)
+        for t in tournaments
+        if t.start_date >= year_start
+    )
+
+    from collections import Counter
+    sport_counts = Counter(t.sport for t in tournaments)
+    fmt_counts   = Counter(t.format.value for t in tournaments)
+
+    return TournamentStats(
+        total_tournaments=len(tournaments),
+        active_tournaments=len(active),
+        upcoming_tournaments=len(upcoming),
+        completed_tournaments=len(completed),
+        total_teams_ytd=total_teams,
+        total_revenue_ytd=round(rev_ytd, 2),
+        avg_teams_per_event=round(total_teams / len(tournaments), 1) if tournaments else 0.0,
+        most_popular_sport=sport_counts.most_common(1)[0][0] if sport_counts else None,
+        most_popular_format=fmt_counts.most_common(1)[0][0] if fmt_counts else None,
+    )
+
+
+@router.get("/", response_model=list[TournamentResponse])
+async def list_tournaments(
+    status:     Optional[TournamentStatus] = Query(None),
+    sport:      Optional[str]              = Query(None),
+    upcoming:   bool                       = Query(False),
+    skip:       int                        = Query(0, ge=0),
+    limit:      int                        = Query(50, ge=1, le=200),
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(Tournament)
+    filters = []
+    if status:
+        filters.append(Tournament.status == status)
+    if sport:
+        filters.append(Tournament.sport.ilike(f"%{sport}%"))
+    if upcoming:
+        filters.append(Tournament.start_date >= date.today())
+    if filters:
+        query = query.where(and_(*filters))
+    query = query.order_by(Tournament.start_date.desc()).offset(skip).limit(limit)
+    result = await db.execute(query)
+    tournaments = result.scalars().all()
+
+    # Fetch team counts in bulk
+    counts_result = await db.execute(
+        select(TournamentTeam.tournament_id, func.count(TournamentTeam.id))
+        .group_by(TournamentTeam.tournament_id)
+    )
+    count_map = {row[0]: row[1] for row in counts_result.all()}
+
+    return [_to_tournament_response(t, count_map.get(t.id, 0)) for t in tournaments]
+
+
+@router.post("/", response_model=TournamentResponse, status_code=status.HTTP_201_CREATED)
+async def create_tournament(
+    req: TournamentCreate,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    if req.end_date < req.start_date:
+        raise HTTPException(status_code=422, detail="end_date must be >= start_date")
+    if req.format in (TournamentFormat.POOL_PLAY_BRACKET, TournamentFormat.POOL_PLAY_ONLY) and not req.pool_count:
+        # Auto-assign pool count
+        req.pool_count = max(2, req.max_teams // 4)
+
+    tournament = Tournament(
+        id=str(uuid.uuid4()),
+        name=req.name,
+        sport=req.sport,
+        format=req.format,
+        facility_id=req.facility_id,
+        start_date=req.start_date,
+        end_date=req.end_date,
+        max_teams=req.max_teams,
+        pool_count=req.pool_count,
+        courts_available=req.courts_available,
+        game_duration_mins=req.game_duration_mins,
+        break_mins=req.break_mins,
+        start_hour=req.start_hour,
+        end_hour=req.end_hour,
+        entry_fee=req.entry_fee,
+        organizer_name=req.organizer_name,
+        organizer_email=req.organizer_email,
+        notes=req.notes,
+        status=TournamentStatus.REGISTRATION_OPEN,
+        ai_schedule={},
+    )
+    db.add(tournament)
+    await db.flush()
+    return _to_tournament_response(tournament, 0)
+
+
+@router.get("/{tournament_id}", response_model=TournamentResponse)
+async def get_tournament(
+    tournament_id: str,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    t = await db.get(Tournament, tournament_id)
+    if not t:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    count_result = await db.execute(
+        select(func.count(TournamentTeam.id)).where(TournamentTeam.tournament_id == tournament_id)
+    )
+    count = count_result.scalar() or 0
+    return _to_tournament_response(t, count)
+
+
+@router.patch("/{tournament_id}", response_model=TournamentResponse)
+async def update_tournament(
+    tournament_id: str,
+    req: TournamentUpdate,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    t = await db.get(Tournament, tournament_id)
+    if not t:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    for field, value in req.model_dump(exclude_none=True).items():
+        setattr(t, field, value)
+    await db.flush()
+    count_result = await db.execute(
+        select(func.count(TournamentTeam.id)).where(TournamentTeam.tournament_id == tournament_id)
+    )
+    return _to_tournament_response(t, count_result.scalar() or 0)
+
+
+@router.delete("/{tournament_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def cancel_tournament(
+    tournament_id: str,
+    current_user: User = Depends(require_role(UserRole.ADMIN)),
+    db: AsyncSession = Depends(get_db),
+):
+    t = await db.get(Tournament, tournament_id)
+    if not t:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    t.status = TournamentStatus.CANCELLED
+    await db.flush()
+
+
+# ── Teams ─────────────────────────────────────────────────────────────────────
+
+@router.get("/{tournament_id}/teams", response_model=list[TeamResponse])
+async def list_teams(
+    tournament_id: str,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    if not await db.get(Tournament, tournament_id):
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    result = await db.execute(
+        select(TournamentTeam)
+        .where(TournamentTeam.tournament_id == tournament_id)
+        .order_by(TournamentTeam.seed.asc().nullslast(), TournamentTeam.name)
+    )
+    return [_to_team_response(t) for t in result.scalars().all()]
+
+
+@router.post("/{tournament_id}/teams", response_model=TeamResponse, status_code=status.HTTP_201_CREATED)
+async def register_team(
+    tournament_id: str,
+    req: TeamCreate,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    t = await db.get(Tournament, tournament_id)
+    if not t:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    if t.status == TournamentStatus.CANCELLED:
+        raise HTTPException(status_code=422, detail="Cannot register teams for a cancelled tournament")
+
+    # Check capacity
+    count_result = await db.execute(
+        select(func.count(TournamentTeam.id)).where(TournamentTeam.tournament_id == tournament_id)
+    )
+    if (count_result.scalar() or 0) >= t.max_teams:
+        raise HTTPException(status_code=422, detail=f"Tournament is full ({t.max_teams} teams max)")
+
+    # Check duplicate name
+    existing = await db.execute(
+        select(TournamentTeam).where(
+            and_(TournamentTeam.tournament_id == tournament_id, TournamentTeam.name == req.name)
         )
     )
-    api_key = r.scalar_one_or_none()
-    if not api_key:
-        return None
-    if api_key.expires_at and api_key.expires_at < datetime.now(timezone.utc):
-        return None
-
-    tenant = await db.get(Tenant, api_key.tenant_id)
-    if not tenant or not tenant.is_active or tenant.status not in (TenantStatus.ACTIVE, TenantStatus.TRIAL):
-        return None
-
-    # Update usage
-    api_key.last_used_at = datetime.now(timezone.utc)
-    api_key.calls_total  = (api_key.calls_total or 0) + 1
-    api_key.calls_today  = (api_key.calls_today or 0) + 1
-    await db.flush()
-    return tenant, api_key
-
-
-async def _get_current_tenant(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-) -> Tenant:
-    """Get the tenant for the currently authenticated user."""
-    r = await db.execute(
-        select(TenantUser).where(TenantUser.user_id == current_user.id)
-    )
-    membership = r.scalar_one_or_none()
-    if not membership:
-        raise HTTPException(status_code=403, detail="User has no tenant. Contact your administrator.")
-    tenant = await db.get(Tenant, membership.tenant_id)
-    if not tenant or not tenant.is_active:
-        raise HTTPException(status_code=403, detail="Tenant account inactive or suspended.")
-    return tenant
-
-
-async def _require_superadmin(current_user: User = Depends(get_current_user)) -> User:
-    if not getattr(current_user, 'is_superadmin', False):
-        raise HTTPException(status_code=403, detail="Super-admin access required.")
-    return current_user
-
-
-def _tenant_plan_limits(tenant: Tenant) -> dict:
-    plan_cfg = PLANS.get(tenant.plan, PLANS[PlanTier.STARTER])
-    return {
-        "max_users":        tenant.max_users,
-        "max_facilities":   tenant.max_facilities,
-        "max_ai_calls":     tenant.max_ai_calls_month,
-        "ai_calls_used":    tenant.ai_calls_this_month,
-        "ai_calls_remaining": max(0, (tenant.max_ai_calls_month or 0) - (tenant.ai_calls_this_month or 0))
-            if tenant.max_ai_calls_month != -1 else -1,
-    }
-
-# ── Schemas ───────────────────────────────────────────────────────────────────
-
-class SignupRequest(BaseModel):
-    org_name:       str            = Field(..., min_length=2, max_length=255)
-    facility_name:  Optional[str]  = None
-    facility_address: Optional[str]= None
-    admin_email:    EmailStr
-    admin_name:     str            = Field(..., min_length=1, max_length=255)
-    password:       str            = Field(..., min_length=8)
-    plan:           PlanTier       = PlanTier.STARTER
-    phone:          Optional[str]  = None
-
-class SignupResponse(BaseModel):
-    tenant_id:    str
-    tenant_slug:  str
-    user_id:      str
-    access_token: str
-    token_type:   str = "bearer"
-    trial_ends_at: str
-    plan:         PlanTier
-    message:      str
-
-class TenantResponse(BaseModel):
-    id: str; org_name: str; slug: str; plan: PlanTier; status: TenantStatus
-    admin_email: str; facility_name: Optional[str]; facility_address: Optional[str]
-    max_users: int; max_facilities: int; max_ai_calls_month: int
-    ai_calls_this_month: int; trial_ends_at: Optional[str]
-    current_period_end: Optional[str]; white_label: bool
-    logo_url: Optional[str]; primary_color: Optional[str]
-    stripe_customer_id: Optional[str]; created_at: str
-    model_config = {"from_attributes": True}
-
-class APIKeyCreate(BaseModel):
-    name:       str           = Field(..., min_length=1, max_length=255)
-    scope:      APIKeyScope   = APIKeyScope.FULL
-    expires_in_days: Optional[int] = None
-    notes:      Optional[str] = None
-
-class APIKeyResponse(BaseModel):
-    id: str; name: str; key_prefix: str; scope: APIKeyScope
-    is_active: bool; calls_total: int; calls_today: int
-    last_used_at: Optional[str]; expires_at: Optional[str]
-    created_at: str
-    model_config = {"from_attributes": True}
-
-class APIKeyCreatedResponse(APIKeyResponse):
-    raw_key: str  # Only shown once
-
-class InviteUserRequest(BaseModel):
-    email:    EmailStr
-    name:     str        = Field(..., min_length=1, max_length=255)
-    role:     UserRole   = UserRole.STAFF
-    password: str        = Field(..., min_length=8)  # temp password, user should change
-
-class UserRoleUpdate(BaseModel):
-    role: UserRole
-
-class SubscribeRequest(BaseModel):
-    plan:     PlanTier
-    annual:   bool = False  # annual billing = 2 months free
-
-class TenantUpdate(BaseModel):
-    plan:         Optional[PlanTier]     = None
-    status:       Optional[TenantStatus] = None
-    max_users:    Optional[int]          = None
-    max_facilities: Optional[int]        = None
-    max_ai_calls_month: Optional[int]    = None
-    white_label:  Optional[bool]         = None
-    notes:        Optional[str]          = None
-
-class TenantAdminResponse(TenantResponse):
-    stripe_subscription_id: Optional[str]
-    monthly_price_cents: Optional[int]
-    user_count: int = 0
-    api_key_count: int = 0
-    ai_calls_this_month: int = 0
-
-class MRRDashboard(BaseModel):
-    total_tenants:  int
-    active_tenants: int
-    trial_tenants:  int
-    monthly_mrr_cents: int
-    annual_arr_cents: int
-    by_plan: dict
-    recent_signups: list
-
-# ── Public routes ─────────────────────────────────────────────────────────────
-
-@router.get("/pricing")
-async def get_pricing():
-    """Public pricing page data."""
-    return {
-        "plans": [
-            {
-                "tier":      tier.value,
-                "name":      cfg["name"],
-                "price_monthly": cfg["price_monthly"] / 100,
-                "price_annual":  cfg["price_annual"] / 100,
-                "features":  cfg["features"],
-                "max_users": cfg["max_users"],
-                "max_ai_calls": cfg["max_ai_calls"],
-                "popular":   tier == PlanTier.PROFESSIONAL,
-            }
-            for tier, cfg in PLANS.items()
-            if tier != PlanTier.NXS_ORIGINAL
-        ],
-        "trial_days": TRIAL_DAYS,
-        "trial_message": f"Start your {TRIAL_DAYS}-day free trial. No credit card required.",
-    }
-
-
-@router.post("/signup", response_model=SignupResponse, status_code=status.HTTP_201_CREATED)
-async def signup(req: SignupRequest, db: AsyncSession = Depends(get_db)):
-    """
-    Create a new tenant + admin user and start a free trial.
-    No credit card required for trial. Stripe customer is created
-    but no charge until trial ends.
-    """
-    # Check email uniqueness
-    existing = await db.execute(select(User).where(User.email == req.admin_email))
     if existing.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail="An account with this email already exists.")
+        raise HTTPException(status_code=409, detail="A team with this name is already registered")
 
-    # Generate slug from org_name
-    import re
-    base_slug = re.sub(r'[^a-z0-9]+', '-', req.org_name.lower()).strip('-')[:50]
-    slug = base_slug
-    i = 1
-    while True:
-        exists = await db.execute(select(Tenant).where(Tenant.slug == slug))
-        if not exists.scalar_one_or_none():
-            break
-        slug = f"{base_slug}-{i}"
-        i += 1
-
-    plan_cfg = PLANS.get(req.plan, PLANS[PlanTier.STARTER])
-    trial_end = datetime.now(timezone.utc) + timedelta(days=TRIAL_DAYS)
-
-    # Create Stripe customer (no charge yet)
-    stripe_customer_id = None
-    if settings.STRIPE_SECRET_KEY:
-        try:
-            customer = stripe.Customer.create(
-                email=req.admin_email,
-                name=req.org_name,
-                metadata={"plan": req.plan.value, "slug": slug},
-            )
-            stripe_customer_id = customer.id
-        except Exception:
-            pass  # Continue without Stripe — will retry on subscribe
-
-    # Create tenant
-    tenant = Tenant(
-        id=str(uuid.uuid4()), org_name=req.org_name, slug=slug,
-        admin_email=req.admin_email, admin_name=req.admin_name, phone=req.phone,
-        plan=req.plan, status=TenantStatus.TRIAL,
-        stripe_customer_id=stripe_customer_id,
-        trial_ends_at=trial_end,
-        max_users=plan_cfg["max_users"],
-        max_facilities=plan_cfg["max_facilities"],
-        max_ai_calls_month=plan_cfg["max_ai_calls"],
-        facility_name=req.facility_name, facility_address=req.facility_address,
-        is_active=True,
+    team = TournamentTeam(
+        id=str(uuid.uuid4()),
+        tournament_id=tournament_id,
+        name=req.name,
+        contact_name=req.contact_name,
+        contact_email=req.contact_email,
+        seed=req.seed,
     )
-    db.add(tenant)
+    db.add(team)
     await db.flush()
-
-    # Create admin user
-    user = User(
-        id=str(uuid.uuid4()), email=req.admin_email, display_name=req.admin_name,
-        hashed_pw=hash_password(req.password), role=UserRole.ADMIN,
-        is_active=True,
-    )
-    db.add(user)
-    await db.flush()
-
-    # Link user → tenant as owner
-    membership = TenantUser(
-        id=str(uuid.uuid4()), tenant_id=tenant.id, user_id=user.id,
-        role=UserRole.ADMIN, is_owner=True,
-    )
-    db.add(membership)
-    await db.flush()
-
-    # Generate default API key
-    raw_key, key_hash, key_prefix = _generate_api_key()
-    default_key = APIKey(
-        id=str(uuid.uuid4()), tenant_id=tenant.id, name="Default API Key",
-        key_hash=key_hash, key_prefix=key_prefix, scope=APIKeyScope.FULL,
-        created_by=user.email, is_active=True,
-    )
-    db.add(default_key)
-    await db.flush()
-
-    # Issue JWT
-    access_token = create_access_token({"sub": user.id, "tenant_id": tenant.id})
-
-    return SignupResponse(
-        tenant_id=tenant.id, tenant_slug=slug, user_id=user.id,
-        access_token=access_token, trial_ends_at=trial_end.isoformat(),
-        plan=req.plan,
-        message=f"Welcome to SportAI Suite! Your {TRIAL_DAYS}-day trial has started. Your default API key: {raw_key}",
-    )
+    return _to_team_response(team)
 
 
-# ── Stripe Webhooks ───────────────────────────────────────────────────────────
-
-@router.post("/webhook/stripe", status_code=200)
-async def stripe_webhook(
-    request: Request,
+@router.delete("/{tournament_id}/teams/{team_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def remove_team(
+    tournament_id: str,
+    team_id: str,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
     db: AsyncSession = Depends(get_db),
-    stripe_signature: str = Header(None, alias="stripe-signature"),
 ):
-    """Handle Stripe subscription lifecycle events."""
-    payload = await request.body()
-    if not settings.STRIPE_WEBHOOK_SECRET or not stripe_signature:
-        raise HTTPException(status_code=400, detail="Webhook signature required in production")
+    team = await db.get(TournamentTeam, team_id)
+    if not team or team.tournament_id != tournament_id:
+        raise HTTPException(status_code=404, detail="Team not found")
+    await db.delete(team)
+    await db.flush()
+
+
+# ── AI Schedule Generation ────────────────────────────────────────────────────
+
+@router.post("/{tournament_id}/generate", response_model=TournamentResponse)
+async def generate_schedule(
+    tournament_id: str,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    """
+    Core AI endpoint — calls Claude to generate a complete, optimized tournament schedule.
+
+    Claude receives:
+      - Tournament config (format, courts, hours, game duration, break time)
+      - Full team roster with seeds
+      - Constraint requirements (rest windows, court rotation fairness)
+
+    Returns the tournament with has_schedule=True and ai_optimization_notes populated.
+    Games are persisted to tournament_games table.
+    """
+    t = await db.get(Tournament, tournament_id)
+    if not t:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    if t.status == TournamentStatus.CANCELLED:
+        raise HTTPException(status_code=422, detail="Cannot schedule a cancelled tournament")
+
+    # Load teams
+    teams_result = await db.execute(
+        select(TournamentTeam)
+        .where(TournamentTeam.tournament_id == tournament_id)
+        .order_by(TournamentTeam.seed.asc().nullslast(), TournamentTeam.name)
+    )
+    teams = teams_result.scalars().all()
+
+    if len(teams) < 2:
+        raise HTTPException(status_code=422, detail="Tournament requires at least 2 registered teams")
+
+    # Build and send prompt to Claude
+    system_prompt, user_prompt = _build_schedule_prompt(t, list(teams))
 
     try:
-        event = stripe.Webhook.construct_event(payload, stripe_signature, settings.STRIPE_WEBHOOK_SECRET)
-    except stripe.error.SignatureVerificationError:
-        raise HTTPException(status_code=400, detail="Invalid Stripe signature")
-
-    event_type = event["type"]
-    data = event["data"]["object"]
-
-    if event_type == "customer.subscription.created":
-        # Subscription activated
-        cid = data.get("customer")
-        r = await db.execute(select(Tenant).where(Tenant.stripe_customer_id == cid))
-        tenant = r.scalar_one_or_none()
-        if tenant:
-            tenant.stripe_subscription_id = data["id"]
-            tenant.stripe_price_id        = data["items"]["data"][0]["price"]["id"]
-            tenant.status                 = TenantStatus.ACTIVE
-            tenant.current_period_end     = datetime.fromtimestamp(data["current_period_end"], tz=timezone.utc)
-            await db.flush()
-
-    elif event_type == "invoice.paid":
-        cid = data.get("customer")
-        r = await db.execute(select(Tenant).where(Tenant.stripe_customer_id == cid))
-        tenant = r.scalar_one_or_none()
-        if tenant:
-            tenant.status              = TenantStatus.ACTIVE
-            tenant.current_period_end  = datetime.fromtimestamp(
-                data.get("lines", {}).get("data", [{}])[0].get("period", {}).get("end", 0), tz=timezone.utc
-            )
-            tenant.ai_calls_this_month = 0  # Reset monthly counter on new billing period
-            await db.flush()
-
-    elif event_type == "invoice.payment_failed":
-        cid = data.get("customer")
-        r = await db.execute(select(Tenant).where(Tenant.stripe_customer_id == cid))
-        tenant = r.scalar_one_or_none()
-        if tenant:
-            tenant.status = TenantStatus.PAST_DUE
-            await db.flush()
-
-    elif event_type in ("customer.subscription.deleted", "customer.subscription.canceled"):
-        sid = data.get("id")
-        r = await db.execute(select(Tenant).where(Tenant.stripe_subscription_id == sid))
-        tenant = r.scalar_one_or_none()
-        if tenant:
-            tenant.status = TenantStatus.CANCELLED
-            await db.flush()
-
-    elif event_type == "customer.subscription.updated":
-        sid = data.get("id")
-        r = await db.execute(select(Tenant).where(Tenant.stripe_subscription_id == sid))
-        tenant = r.scalar_one_or_none()
-        if tenant and data.get("cancel_at_period_end"):
-            tenant.status = TenantStatus.PAUSED
-
-    return {"received": True, "event": event_type}
-
-
-# ── Tenant management ─────────────────────────────────────────────────────────
-
-@router.get("/me/tenant", response_model=TenantResponse)
-async def get_my_tenant(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    tenant = await _get_current_tenant(current_user, db)
-    return TenantResponse(
-        id=tenant.id, org_name=tenant.org_name, slug=tenant.slug,
-        plan=tenant.plan, status=tenant.status, admin_email=tenant.admin_email,
-        facility_name=tenant.facility_name, facility_address=tenant.facility_address,
-        max_users=tenant.max_users, max_facilities=tenant.max_facilities,
-        max_ai_calls_month=tenant.max_ai_calls_month,
-        ai_calls_this_month=tenant.ai_calls_this_month,
-        trial_ends_at=tenant.trial_ends_at.isoformat() if tenant.trial_ends_at else None,
-        current_period_end=tenant.current_period_end.isoformat() if tenant.current_period_end else None,
-        white_label=tenant.white_label, logo_url=tenant.logo_url,
-        primary_color=tenant.primary_color,
-        stripe_customer_id=tenant.stripe_customer_id,
-        created_at=tenant.created_at.isoformat(),
-    )
-
-
-# ── Billing ───────────────────────────────────────────────────────────────────
-
-@router.post("/billing/portal")
-async def billing_portal(
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    """Return a Stripe Customer Portal URL for the tenant."""
-    tenant = await _get_current_tenant(current_user, db)
-    if not tenant.stripe_customer_id:
-        raise HTTPException(status_code=400, detail="No Stripe customer on file. Complete a subscription first.")
-    if not settings.STRIPE_SECRET_KEY:
-        return {"url": "/settings/billing", "note": "Stripe not configured — dev mode"}
-    session = stripe.billing_portal.Session.create(
-        customer=tenant.stripe_customer_id,
-        return_url=f"https://app.sportaisuite.com/settings/billing",
-    )
-    return {"url": session.url}
-
-
-@router.post("/billing/subscribe")
-async def subscribe(
-    req: SubscribeRequest,
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    """Create or update a Stripe subscription checkout session."""
-    tenant = await _get_current_tenant(current_user, db)
-    plan_cfg = PLANS.get(req.plan)
-    if not plan_cfg:
-        raise HTTPException(status_code=400, detail="Invalid plan")
-
-    price_id = plan_cfg["stripe_price_annual"] if req.annual else plan_cfg["stripe_price_monthly"]
-    if not price_id:
-        return {
-            "message": "Stripe price ID not configured yet. Contact us at sales@sportaisuite.com",
-            "plan": req.plan.value,
-            "price": (plan_cfg["price_annual"] if req.annual else plan_cfg["price_monthly"]) / 100,
-        }
-
-    # Ensure Stripe customer exists
-    if not tenant.stripe_customer_id and settings.STRIPE_SECRET_KEY:
-        customer = stripe.Customer.create(email=tenant.admin_email, name=tenant.org_name)
-        tenant.stripe_customer_id = customer.id
-        await db.flush()
-
-    if not settings.STRIPE_SECRET_KEY:
-        return {"message": "Stripe not configured — dev mode", "plan": req.plan.value}
-
-    session = stripe.checkout.Session.create(
-        customer=tenant.stripe_customer_id,
-        payment_method_types=["card"],
-        line_items=[{"price": price_id, "quantity": 1}],
-        mode="subscription",
-        success_url=f"https://app.sportaisuite.com/settings/billing?success=1",
-        cancel_url=f"https://app.sportaisuite.com/pricing",
-        subscription_data={"metadata": {"tenant_id": tenant.id}},
-    )
-    return {"checkout_url": session.url}
-
-
-@router.post("/billing/cancel")
-async def cancel_subscription(
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    """Cancel at period end (keeps access until current_period_end)."""
-    tenant = await _get_current_tenant(current_user, db)
-    if not tenant.stripe_subscription_id:
-        raise HTTPException(status_code=400, detail="No active subscription")
-    if settings.STRIPE_SECRET_KEY:
-        stripe.Subscription.modify(tenant.stripe_subscription_id, cancel_at_period_end=True)
-    tenant.status = TenantStatus.PAUSED
-    await db.flush()
-    return {"message": "Subscription will cancel at end of current period", "period_end": str(tenant.current_period_end)}
-
-
-@router.get("/billing/usage")
-async def billing_usage(
-    current_user: User = Depends(get_current_user),
-    db: AsyncSession = Depends(get_db),
-):
-    tenant = await _get_current_tenant(current_user, db)
-    limits = _tenant_plan_limits(tenant)
-    month_start = date.today().replace(day=1)
-    recent_r = await db.execute(
-        select(UsageEvent).where(
-            and_(UsageEvent.tenant_id == tenant.id, UsageEvent.created_at >= month_start)
-        ).order_by(UsageEvent.created_at.desc()).limit(20)
-    )
-    recent = recent_r.scalars().all()
-    return {
-        "plan":             tenant.plan.value,
-        "status":           tenant.status.value,
-        "trial_ends_at":    tenant.trial_ends_at.isoformat() if tenant.trial_ends_at else None,
-        "period_end":       tenant.current_period_end.isoformat() if tenant.current_period_end else None,
-        "usage":            limits,
-        "recent_calls":     [{"endpoint": e.endpoint, "model": e.model, "at": e.created_at.isoformat()} for e in recent[:10]],
-    }
-
-
-# ── API Keys ──────────────────────────────────────────────────────────────────
-
-@router.get("/api-keys", response_model=list[APIKeyResponse])
-async def list_api_keys(
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    tenant = await _get_current_tenant(current_user, db)
-    r = await db.execute(
-        select(APIKey).where(APIKey.tenant_id == tenant.id).order_by(APIKey.created_at.desc())
-    )
-    keys = r.scalars().all()
-    return [
-        APIKeyResponse(
-            id=k.id, name=k.name, key_prefix=k.key_prefix, scope=k.scope,
-            is_active=k.is_active, calls_total=k.calls_total or 0,
-            calls_today=k.calls_today or 0,
-            last_used_at=k.last_used_at.isoformat() if k.last_used_at else None,
-            expires_at=k.expires_at.isoformat() if k.expires_at else None,
-            created_at=k.created_at.isoformat(),
+        raw = await _claude(system_prompt, user_prompt, max_tokens=6000)
+        # Strip any markdown fences if present
+        clean = raw.strip()
+        if clean.startswith("```"):
+            clean = clean.split("```")[1]
+            if clean.startswith("json"):
+                clean = clean[4:]
+        schedule_data = json.loads(clean.strip())
+    except json.JSONDecodeError as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"AI returned malformed schedule JSON: {e}. Raw: {raw[:200]}"
         )
-        for k in keys
-    ]
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"AI schedule generation error: {e}")
 
+    # Persist games to DB
+    await _persist_schedule(db, t, schedule_data, list(teams))
 
-@router.post("/api-keys", response_model=APIKeyCreatedResponse, status_code=status.HTTP_201_CREATED)
-async def create_api_key(
-    req: APIKeyCreate,
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    """Create a new API key. The raw key is shown ONCE in this response."""
-    tenant = await _get_current_tenant(current_user, db)
-    raw_key, key_hash, key_prefix = _generate_api_key()
-    expires = None
-    if req.expires_in_days:
-        expires = datetime.now(timezone.utc) + timedelta(days=req.expires_in_days)
+    # Update tournament metadata
+    t.ai_schedule = schedule_data
+    t.ai_optimization_notes = schedule_data.get("optimization_notes", "Schedule generated by AI.")
+    t.ai_generated_at = datetime.utcnow()
+    t.status = TournamentStatus.SCHEDULED
 
-    key = APIKey(
-        id=str(uuid.uuid4()), tenant_id=tenant.id, name=req.name,
-        key_hash=key_hash, key_prefix=key_prefix, scope=req.scope,
-        is_active=True, calls_total=0, calls_today=0,
-        expires_at=expires, created_by=current_user.email, notes=req.notes,
-    )
-    db.add(key)
     await db.flush()
 
-    return APIKeyCreatedResponse(
-        id=key.id, name=key.name, key_prefix=key_prefix, scope=key.scope,
-        is_active=True, calls_total=0, calls_today=0,
-        last_used_at=None, expires_at=expires.isoformat() if expires else None,
-        created_at=key.created_at.isoformat(),
-        raw_key=raw_key,
+    count_result = await db.execute(
+        select(func.count(TournamentTeam.id)).where(TournamentTeam.tournament_id == tournament_id)
     )
+    return _to_tournament_response(t, count_result.scalar() or 0)
 
 
-@router.delete("/api-keys/{key_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def revoke_api_key(
-    key_id: str,
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
+# ── Schedule & Bracket Views ──────────────────────────────────────────────────
+
+@router.get("/{tournament_id}/schedule", response_model=FullSchedule)
+async def get_schedule(
+    tournament_id: str,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
-    tenant = await _get_current_tenant(current_user, db)
-    k = await db.get(APIKey, key_id)
-    if not k or k.tenant_id != tenant.id:
-        raise HTTPException(status_code=404, detail="API key not found")
-    k.is_active = False
-    await db.flush()
+    """Day-by-day schedule grid. Groups games by date."""
+    t = await db.get(Tournament, tournament_id)
+    if not t:
+        raise HTTPException(status_code=404, detail="Tournament not found")
+    if not t.ai_schedule:
+        raise HTTPException(status_code=404, detail="No schedule generated yet. Call /generate first.")
 
-
-# ── User management ───────────────────────────────────────────────────────────
-
-@router.get("/users")
-async def list_users(
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    tenant = await _get_current_tenant(current_user, db)
-    r = await db.execute(
-        select(TenantUser, User)
-        .join(User, TenantUser.user_id == User.id)
-        .where(TenantUser.tenant_id == tenant.id)
-        .order_by(TenantUser.joined_at.desc())
+    games_result = await db.execute(
+        select(TournamentGame)
+        .where(TournamentGame.tournament_id == tournament_id)
+        .order_by(TournamentGame.scheduled_start, TournamentGame.court_number)
     )
-    return [
-        {"id": u.id, "email": u.email, "display_name": u.display_name,
-         "role": m.role.value, "is_owner": m.is_owner, "is_active": u.is_active,
-         "joined_at": m.joined_at.isoformat()}
-        for m, u in r.all()
-    ]
+    games = games_result.scalars().all()
+    name_map = await _team_name_map(db, tournament_id)
 
+    # Group by calendar date
+    day_map: dict[str, list] = {}
+    for g in games:
+        day_key = g.scheduled_start.strftime("%Y-%m-%d")
+        day_map.setdefault(day_key, []).append(_to_game_response(g, name_map))
 
-@router.post("/users/invite", status_code=status.HTTP_201_CREATED)
-async def invite_user(
-    req: InviteUserRequest,
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    tenant = await _get_current_tenant(current_user, db)
-
-    # Check user limit
-    count_r = await db.execute(select(func.count(TenantUser.id)).where(TenantUser.tenant_id == tenant.id))
-    current_count = count_r.scalar() or 0
-    if tenant.max_users != -1 and current_count >= tenant.max_users:
-        raise HTTPException(status_code=403, detail=f"User limit reached ({tenant.max_users}). Upgrade your plan.")
-
-    # Create or find user
-    existing_r = await db.execute(select(User).where(User.email == req.email))
-    user = existing_r.scalar_one_or_none()
-    if not user:
-        user = User(
-            id=str(uuid.uuid4()), email=req.email, display_name=req.name,
-            hashed_pw=hash_password(req.password), role=req.role, is_active=True,
+    days = [
+        ScheduleDay(
+            date=day,
+            games=game_list,
+            courts_used=len({g.court_number for g in game_list}),
+            total_games=len(game_list),
         )
-        db.add(user)
-        await db.flush()
-
-    # Check not already in tenant
-    existing_m = await db.execute(
-        select(TenantUser).where(and_(TenantUser.tenant_id == tenant.id, TenantUser.user_id == user.id))
-    )
-    if existing_m.scalar_one_or_none():
-        raise HTTPException(status_code=409, detail="User already a member of this tenant.")
-
-    membership = TenantUser(
-        id=str(uuid.uuid4()), tenant_id=tenant.id, user_id=user.id,
-        role=req.role, is_owner=False, invited_by=current_user.email,
-    )
-    db.add(membership)
-    await db.flush()
-
-    return {"message": f"{req.email} added to {tenant.org_name}", "user_id": user.id, "role": req.role.value}
-
-
-@router.patch("/users/{user_id}/role")
-async def update_user_role(
-    user_id: str, req: UserRoleUpdate,
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    tenant = await _get_current_tenant(current_user, db)
-    r = await db.execute(
-        select(TenantUser).where(and_(TenantUser.tenant_id == tenant.id, TenantUser.user_id == user_id))
-    )
-    m = r.scalar_one_or_none()
-    if not m:
-        raise HTTPException(status_code=404, detail="User not in this tenant")
-    if m.is_owner:
-        raise HTTPException(status_code=400, detail="Cannot change owner's role")
-    m.role = req.role
-    await db.flush()
-    return {"message": "Role updated", "user_id": user_id, "role": req.role.value}
-
-
-@router.delete("/users/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-async def remove_user(
-    user_id: str,
-    current_user: User = Depends(require_role(UserRole.ADMIN)),
-    db: AsyncSession = Depends(get_db),
-):
-    tenant = await _get_current_tenant(current_user, db)
-    if user_id == current_user.id:
-        raise HTTPException(status_code=400, detail="Cannot remove yourself")
-    r = await db.execute(
-        select(TenantUser).where(and_(TenantUser.tenant_id == tenant.id, TenantUser.user_id == user_id))
-    )
-    m = r.scalar_one_or_none()
-    if not m:
-        raise HTTPException(status_code=404, detail="User not in this tenant")
-    if m.is_owner:
-        raise HTTPException(status_code=400, detail="Cannot remove tenant owner")
-    await db.delete(m)
-    await db.flush()
-
-
-# ── Super-Admin routes ────────────────────────────────────────────────────────
-
-@router.get("/admin/mrr", response_model=MRRDashboard)
-async def admin_mrr(
-    current_user: User = Depends(_require_superadmin),
-    db: AsyncSession = Depends(get_db),
-):
-    """Platform MRR dashboard for SportAI Suite operators."""
-    r = await db.execute(select(Tenant).where(Tenant.is_active == True))
-    tenants = r.scalars().all()
-
-    active   = [t for t in tenants if t.status == TenantStatus.ACTIVE]
-    trials   = [t for t in tenants if t.status == TenantStatus.TRIAL]
-
-    plan_counts: dict[str, dict] = {}
-    total_mrr = 0
-    for t in active:
-        p = t.plan.value
-        if p not in plan_counts:
-            plan_counts[p] = {"count": 0, "mrr": 0}
-        plan_counts[p]["count"] += 1
-        if t.monthly_price_cents:
-            total_mrr += t.monthly_price_cents
-            plan_counts[p]["mrr"] += t.monthly_price_cents
-
-    recent_10 = sorted(tenants, key=lambda t: t.created_at, reverse=True)[:10]
-
-    return MRRDashboard(
-        total_tenants=len(tenants),
-        active_tenants=len(active),
-        trial_tenants=len(trials),
-        monthly_mrr_cents=total_mrr,
-        annual_arr_cents=total_mrr * 12,
-        by_plan=plan_counts,
-        recent_signups=[{"org": t.org_name, "plan": t.plan.value, "status": t.status.value, "created": t.created_at.isoformat()} for t in recent_10],
-    )
-
-
-@router.get("/admin/tenants")
-async def admin_list_tenants(
-    current_user: User = Depends(_require_superadmin),
-    db: AsyncSession = Depends(get_db),
-):
-    r = await db.execute(select(Tenant).order_by(Tenant.created_at.desc()))
-    tenants = r.scalars().all()
-    user_counts_r = await db.execute(
-        select(TenantUser.tenant_id, func.count(TenantUser.id)).group_by(TenantUser.tenant_id)
-    )
-    user_map = {r[0]: r[1] for r in user_counts_r.all()}
-    return [
-        {
-            "id": t.id, "org_name": t.org_name, "slug": t.slug,
-            "plan": t.plan.value, "status": t.status.value,
-            "admin_email": t.admin_email, "created_at": t.created_at.isoformat(),
-            "user_count": user_map.get(t.id, 0),
-            "ai_calls_this_month": t.ai_calls_this_month,
-            "monthly_price_cents": t.monthly_price_cents,
-            "trial_ends_at": t.trial_ends_at.isoformat() if t.trial_ends_at else None,
-        }
-        for t in tenants
+        for day, game_list in sorted(day_map.items())
     ]
 
+    return FullSchedule(
+        tournament_id=tournament_id,
+        tournament_name=t.name,
+        format=t.format,
+        days=days,
+        total_games=len(games),
+        ai_notes=t.ai_optimization_notes,
+    )
 
-@router.patch("/admin/tenants/{tenant_id}")
-async def admin_update_tenant(
-    tenant_id: str, req: TenantUpdate,
-    current_user: User = Depends(_require_superadmin),
+
+@router.get("/{tournament_id}/bracket", response_model=BracketView)
+async def get_bracket(
+    tournament_id: str,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
-    t = await db.get(Tenant, tenant_id)
+    """Bracket structure grouped by round. Used for visual bracket rendering."""
+    t = await db.get(Tournament, tournament_id)
     if not t:
-        raise HTTPException(status_code=404, detail="Tenant not found")
-    for k, v in req.model_dump(exclude_none=True).items():
-        setattr(t, k, v)
-    if req.plan:
-        plan_cfg = PLANS.get(req.plan, PLANS[PlanTier.STARTER])
-        t.max_users          = plan_cfg["max_users"]
-        t.max_facilities     = plan_cfg["max_facilities"]
-        t.max_ai_calls_month = plan_cfg["max_ai_calls"]
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    games_result = await db.execute(
+        select(TournamentGame)
+        .where(TournamentGame.tournament_id == tournament_id)
+        .order_by(TournamentGame.round_number, TournamentGame.game_number)
+    )
+    games = games_result.scalars().all()
+    name_map = await _team_name_map(db, tournament_id)
+
+    round_map: dict[int, dict] = {}
+    for g in games:
+        if g.round_number not in round_map:
+            round_map[g.round_number] = {"name": g.round_name, "games": []}
+        round_map[g.round_number]["games"].append(_to_game_response(g, name_map))
+
+    rounds = [
+        BracketRound(
+            round_name=data["name"],
+            round_number=rnum,
+            games=data["games"],
+        )
+        for rnum, data in sorted(round_map.items())
+    ]
+
+    return BracketView(
+        tournament_id=tournament_id,
+        tournament_name=t.name,
+        format=t.format,
+        rounds=rounds,
+    )
+
+
+# ── Game Score Updates ────────────────────────────────────────────────────────
+
+@router.patch("/{tournament_id}/games/{game_id}", response_model=GameResponse)
+async def update_game_score(
+    tournament_id: str,
+    game_id:       str,
+    req:           GameScoreUpdate,
+    current_user:  User = Depends(require_role(UserRole.STAFF)),
+    db:            AsyncSession = Depends(get_db),
+):
+    """Record score and mark game complete. Automatically updates team W/L/PF/PA standings."""
+    game = await db.get(TournamentGame, game_id)
+    if not game or game.tournament_id != tournament_id:
+        raise HTTPException(status_code=404, detail="Game not found")
+
+    game.score_a = req.score_a
+    game.score_b = req.score_b
+    game.status  = req.status
+    if req.notes:
+        game.notes = req.notes
+
+    # Determine winner
+    if req.status == GameStatus.COMPLETED and game.team_a_id and game.team_b_id:
+        if req.score_a > req.score_b:
+            game.winner_id = game.team_a_id
+            winner_id, loser_id = game.team_a_id, game.team_b_id
+            wa, wb = 1, 0
+        elif req.score_b > req.score_a:
+            game.winner_id = game.team_b_id
+            winner_id, loser_id = game.team_b_id, game.team_a_id
+            wa, wb = 0, 1
+        else:
+            game.winner_id = None
+            winner_id = loser_id = None
+            wa = wb = 0
+
+        # Update standings for both teams
+        for team_id, pf, pa, wins_delta, losses_delta in [
+            (game.team_a_id, req.score_a, req.score_b, wa,     wb    ),
+            (game.team_b_id, req.score_b, req.score_a, wb,     wa    ),
+        ]:
+            team = await db.get(TournamentTeam, team_id)
+            if team:
+                team.wins         = (team.wins or 0)    + wins_delta
+                team.losses       = (team.losses or 0)  + losses_delta
+                team.points_for   = (team.points_for or 0)   + pf
+                team.points_against = (team.points_against or 0) + pa
+
+        # Mark loser eliminated in single-elim
+        t = await db.get(Tournament, tournament_id)
+        if t and t.format == TournamentFormat.SINGLE_ELIMINATION and loser_id:
+            loser = await db.get(TournamentTeam, loser_id)
+            if loser:
+                loser.eliminated = True
+
     await db.flush()
-    return {"message": "Tenant updated", "tenant_id": tenant_id}
+    name_map = await _team_name_map(db, tournament_id)
+    return _to_game_response(game, name_map)
 
 
-@router.post("/admin/impersonate/{tenant_id}")
-async def admin_impersonate(
-    tenant_id: str,
-    current_user: User = Depends(_require_superadmin),
+# ── Revenue ───────────────────────────────────────────────────────────────────
+
+@router.get("/{tournament_id}/revenue", response_model=RevenueProjection)
+async def tournament_revenue(
+    tournament_id: str,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
-    """Generate a short-lived token scoped to another tenant (for support/debugging)."""
-    t = await db.get(Tenant, tenant_id)
+    """Revenue projection breakdown. Feeds into grant applications and investor deck."""
+    t = await db.get(Tournament, tournament_id)
     if not t:
-        raise HTTPException(status_code=404, detail="Tenant not found")
-    r = await db.execute(
-        select(TenantUser).where(and_(TenantUser.tenant_id == tenant_id, TenantUser.is_owner == True))
+        raise HTTPException(status_code=404, detail="Tournament not found")
+
+    count_result = await db.execute(
+        select(func.count(TournamentTeam.id)).where(TournamentTeam.tournament_id == tournament_id)
     )
-    owner_membership = r.scalar_one_or_none()
-    if not owner_membership:
-        raise HTTPException(status_code=404, detail="No owner found for tenant")
-    token = create_access_token(
-        {"sub": owner_membership.user_id, "tenant_id": tenant_id, "impersonated_by": current_user.id},
-        expires_delta=timedelta(hours=1),
+    n_teams = count_result.scalar() or 0
+
+    entry_rev    = float(t.entry_fee or 0) * n_teams
+    concession   = n_teams * 8 * 12.0     # 8 players/team × $12 avg F&B spend
+    spectator    = n_teams * 15 * 8.0     # 15 spectators/team × $8 avg spend
+    parking      = n_teams * 15 * 5.0     # 15 cars/team × $5 parking
+    total_proj   = entry_rev + concession + spectator + parking
+    actual       = float(t.revenue_actual) if t.revenue_actual else None
+    roi          = round((actual - total_proj) / total_proj * 100, 1) if actual and total_proj > 0 else None
+
+    return RevenueProjection(
+        tournament_id=tournament_id,
+        tournament_name=t.name,
+        entry_fee=float(t.entry_fee or 0),
+        registered_teams=n_teams,
+        registration_rev=round(entry_rev, 2),
+        concession_estimate=round(concession, 2),
+        parking_estimate=round(parking, 2),
+        spectator_estimate=round(spectator, 2),
+        total_projected=round(total_proj, 2),
+        total_actual=actual,
+        roi_pct=roi,
     )
-    return {"token": token, "expires_in": "1 hour", "tenant": t.org_name}

@@ -1,377 +1,287 @@
 """
-AI Engine router — all Claude-powered intelligence endpoints.
+Events router — tournaments, leagues, camps, corporate events.
 
-Wraps existing Python modules:
-  - demand_forecasting.py
-  - churn_prediction.py
-  - seasonal_demand_forecaster.py
-  - sponsor_renewal_predictor.py
-  - grant_success_forecaster.py
-  - ai_revenue_maximizer.py
-  - ai_event_forecast.py
-  - smart_session_suggester.py
-  - injury_risk_predictor.py
-  - donor_retention_ai.py
-
-Each endpoint calls the Anthropic API (Claude) for AI inference,
-feeding structured facility/member/sponsor data as context.
+Endpoints:
+  GET    /api/events/           → list events (all authenticated)
+  POST   /api/events/           → create event (staff+)
+  GET    /api/events/upcoming   → future events, optional sport filter
+  GET    /api/events/stats      → revenue + attendance summary (staff+)
+  GET    /api/events/{id}       → single event
+  PATCH  /api/events/{id}       → update event (staff+)
+  DELETE /api/events/{id}       → cancel event (admin)
+  POST   /api/events/{id}/attendance → record actual attendance (staff+)
 """
 
-from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select, func, and_
-from pydantic import BaseModel
-from datetime import date, datetime, timedelta
+from sqlalchemy import select, and_, func
+from pydantic import BaseModel, Field
+from datetime import date, datetime
+from decimal import Decimal
 from typing import Optional
-import anthropic
-import json
+import uuid
 
 from core.database import get_db
-from core.auth import require_role
-from core.config import settings
+from core.auth import require_role, get_current_user
 from models.user import User, UserRole
-from models.domain import (
-    Member, Booking, BookingStatus, Sponsor, RevenueRecord,
-    RevenueCategory, Grant, GrantStatus
-)
+from models.domain import Event, EventCategory
 
 router = APIRouter()
-claude = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
-
-
-# ── Shared AI call helper ─────────────────────────────────────────────────────
-
-async def _claude(system: str, prompt: str, max_tokens: int = 1000) -> str:
-    """Call Claude with structured prompt. Returns text response."""
-    msg = claude.messages.create(
-        model=settings.CLAUDE_MODEL,
-        max_tokens=max_tokens,
-        system=system,
-        messages=[{"role": "user", "content": prompt}],
-    )
-    return msg.content[0].text
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
 
-class ChurnRiskResponse(BaseModel):
-    member_id: str
-    churn_score: float
-    risk_level: str  # low | medium | high | critical
-    key_factors: list[str]
-    recommended_action: str
-    retention_offer: str
+class EventCreate(BaseModel):
+    name:                str           = Field(..., min_length=1, max_length=255)
+    category:            EventCategory
+    sport:               str           = Field(..., max_length=100)
+    facility_id:         Optional[str] = None
+    start_date:          date
+    end_date:            date
+    expected_attendance: Optional[int] = None
+    organizer:           Optional[str] = None
+    notes:               Optional[str] = None
 
 
-class DemandForecastResponse(BaseModel):
-    facility_id: str
-    forecast_date: date
-    predicted_bookings: int
-    demand_score: float
-    peak_hours: list[int]
-    recommended_pricing_adjustment: float
-    reasoning: str
+class EventUpdate(BaseModel):
+    name:                Optional[str]           = None
+    category:            Optional[EventCategory] = None
+    sport:               Optional[str]           = None
+    facility_id:         Optional[str]           = None
+    start_date:          Optional[date]          = None
+    end_date:            Optional[date]          = None
+    expected_attendance: Optional[int]           = None
+    actual_attendance:   Optional[int]           = None
+    organizer:           Optional[str]           = None
+    revenue:             Optional[Decimal]       = None
+    status:              Optional[str]           = None
+    notes:               Optional[str]           = None
 
 
-class SponsorRenewalResponse(BaseModel):
-    sponsor_id: str
-    renewal_probability: float
-    risk_factors: list[str]
-    recommended_action: str
-    suggested_upsell: Optional[str]
+class AttendanceUpdate(BaseModel):
+    actual_attendance: int = Field(..., ge=0)
+    revenue:           Optional[Decimal] = None
 
 
-class GrantMatchResponse(BaseModel):
-    grant_id: str
-    grant_name: str
-    funder: str
-    match_score: float
-    match_reasons: list[str]
-    estimated_award: Optional[float]
-    deadline: Optional[date]
-    requires_foundation: bool
+class EventResponse(BaseModel):
+    id:                  str
+    name:                str
+    category:            EventCategory
+    sport:               str
+    facility_id:         Optional[str]
+    start_date:          date
+    end_date:            date
+    duration_days:       int
+    expected_attendance: Optional[int]
+    actual_attendance:   Optional[int]
+    organizer:           Optional[str]
+    revenue:             float
+    status:              str
+
+    model_config = {"from_attributes": True}
 
 
-class RevenueInsightResponse(BaseModel):
-    period: str
-    total_revenue: float
-    top_stream: str
-    underperforming_streams: list[str]
-    ai_recommendations: list[str]
-    projected_next_month: float
+class EventStats(BaseModel):
+    total_events:          int
+    upcoming_events:       int
+    completed_events:      int
+    total_revenue:         float
+    total_attendance:      int
+    avg_revenue_per_event: float
+    top_sport:             Optional[str]
+    top_category:          Optional[str]
 
 
-class DemandRequest(BaseModel):
-    facility_id: str
-    target_date: date
+# ── Helper ────────────────────────────────────────────────────────────────────
+
+def _to_response(e: Event) -> EventResponse:
+    return EventResponse(
+        id=e.id,
+        name=e.name,
+        category=e.category,
+        sport=e.sport,
+        facility_id=e.facility_id,
+        start_date=e.start_date,
+        end_date=e.end_date,
+        duration_days=max(1, (e.end_date - e.start_date).days + 1),
+        expected_attendance=e.expected_attendance,
+        actual_attendance=e.actual_attendance,
+        organizer=e.organizer,
+        revenue=float(e.revenue or 0),
+        status=e.status,
+    )
 
 
-class GrantMatchRequest(BaseModel):
-    focus_area: Optional[str] = "sports, recreation, community, workforce"
-    entity: str = "NXS Foundation Inc."  # Must be Foundation for most grants
+# ── Routes ────────────────────────────────────────────────────────────────────
 
-
-# ── Endpoints ─────────────────────────────────────────────────────────────────
-
-@router.get("/churn/{member_id}", response_model=ChurnRiskResponse)
-async def predict_churn(
-    member_id: str,
+@router.get("/stats", response_model=EventStats)
+async def event_stats(
+    year: Optional[int] = Query(None),
     current_user: User = Depends(require_role(UserRole.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Predict churn risk for a member.
-    Feeds visit history, tier, tenure into Claude for scoring.
-    """
-    member = await db.get(Member, member_id)
-    if not member:
-        raise HTTPException(status_code=404, detail="Member not found")
+    """Revenue and attendance KPIs. Optional year filter."""
+    query = select(Event)
+    if year:
+        query = query.where(func.extract("year", Event.start_date) == year)
+    result = await db.execute(query)
+    events = result.scalars().all()
 
-    # Pull visit data
-    booking_result = await db.execute(
-        select(func.count(Booking.id), func.max(Booking.booking_date)).where(
-            and_(Booking.member_id == member_id, Booking.status == BookingStatus.COMPLETED)
-        )
+    today = date.today()
+    upcoming = [e for e in events if e.start_date > today]
+    completed = [e for e in events if e.status == "completed"]
+    total_rev = sum(float(e.revenue or 0) for e in events)
+    total_att = sum(e.actual_attendance or 0 for e in events)
+
+    # Top sport by count
+    from collections import Counter
+    sport_counts = Counter(e.sport for e in events)
+    cat_counts = Counter(e.category.value for e in events)
+    top_sport = sport_counts.most_common(1)[0][0] if sport_counts else None
+    top_cat = cat_counts.most_common(1)[0][0] if cat_counts else None
+
+    return EventStats(
+        total_events=len(events),
+        upcoming_events=len(upcoming),
+        completed_events=len(completed),
+        total_revenue=round(total_rev, 2),
+        total_attendance=total_att,
+        avg_revenue_per_event=round(total_rev / len(events), 2) if events else 0.0,
+        top_sport=top_sport,
+        top_category=top_cat,
     )
-    total_visits, last_visit = booking_result.one()
-    days_since = (date.today() - last_visit).days if last_visit else 999
-
-    context = {
-        "member_tier": member.tier.value,
-        "tenure_days": (date.today() - member.join_date).days,
-        "total_visits": total_visits or 0,
-        "days_since_last_visit": days_since,
-        "lifetime_value": float(member.lifetime_value or 0),
-    }
-
-    system = (
-        "You are a sports facility member retention AI. "
-        "Analyze member data and return ONLY valid JSON with keys: "
-        "churn_score (0.0-1.0), risk_level (low/medium/high/critical), "
-        "key_factors (list of 2-3 strings), recommended_action (string), "
-        "retention_offer (string). No preamble, no markdown."
-    )
-    prompt = f"Member data: {json.dumps(context)}"
-
-    try:
-        raw = await _claude(system, prompt)
-        data = json.loads(raw.strip().strip("```json").strip("```"))
-        # Save score back to member record
-        member.churn_score = data["churn_score"]
-        return ChurnRiskResponse(member_id=member_id, **data)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"AI inference error: {e}")
 
 
-@router.post("/demand-forecast", response_model=DemandForecastResponse)
-async def forecast_demand(
-    req: DemandRequest,
-    current_user: User = Depends(require_role(UserRole.STAFF)),
+@router.get("/upcoming", response_model=list[EventResponse])
+async def upcoming_events(
+    sport:    Optional[str]           = Query(None),
+    category: Optional[EventCategory] = Query(None),
+    limit:    int                     = Query(20, ge=1, le=100),
+    current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    Forecast booking demand for a facility on a target date.
-    Uses rolling 30-day historical booking data as context.
-    """
-    # Pull 30-day history
-    cutoff = req.target_date - timedelta(days=30)
+    """Future events, optionally filtered by sport or category."""
+    filters = [Event.start_date >= date.today()]
+    if sport:
+        filters.append(Event.sport.ilike(f"%{sport}%"))
+    if category:
+        filters.append(Event.category == category)
     result = await db.execute(
-        select(
-            Booking.start_time,
-            func.count(Booking.id).label("count")
-        ).where(
-            and_(
-                Booking.facility_id == req.facility_id,
-                Booking.booking_date >= cutoff,
-                Booking.booking_date < req.target_date,
-                Booking.status.in_([BookingStatus.CONFIRMED, BookingStatus.COMPLETED])
-            )
-        ).group_by(Booking.start_time)
+        select(Event)
+        .where(and_(*filters))
+        .order_by(Event.start_date)
+        .limit(limit)
     )
-    hourly_counts = {str(row.start_time): row.count for row in result}
-
-    system = (
-        "You are a sports facility demand forecasting AI for NXS National Complex, Proctor MN. "
-        "Return ONLY valid JSON with keys: predicted_bookings (int), demand_score (0.0-1.0), "
-        "peak_hours (list of ints 0-23), recommended_pricing_adjustment (float, e.g. 1.15 = +15%), "
-        "reasoning (string). No preamble."
-    )
-    prompt = (
-        f"Facility: {req.facility_id}\n"
-        f"Target date: {req.target_date} ({req.target_date.strftime('%A')})\n"
-        f"Historical hourly bookings (last 30 days): {json.dumps(hourly_counts)}"
-    )
-
-    try:
-        raw = await _claude(system, prompt)
-        data = json.loads(raw.strip().strip("```json").strip("```"))
-        return DemandForecastResponse(
-            facility_id=req.facility_id,
-            forecast_date=req.target_date,
-            **data,
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"AI inference error: {e}")
+    return [_to_response(e) for e in result.scalars().all()]
 
 
-@router.get("/sponsor-renewal/{sponsor_id}", response_model=SponsorRenewalResponse)
-async def predict_sponsor_renewal(
-    sponsor_id: str,
+@router.get("/", response_model=list[EventResponse])
+async def list_events(
+    category:  Optional[EventCategory] = Query(None),
+    sport:     Optional[str]           = Query(None),
+    status:    Optional[str]           = Query(None),
+    skip:      int                     = Query(0, ge=0),
+    limit:     int                     = Query(50, ge=1, le=200),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    query = select(Event)
+    filters = []
+    if category:
+        filters.append(Event.category == category)
+    if sport:
+        filters.append(Event.sport.ilike(f"%{sport}%"))
+    if status:
+        filters.append(Event.status == status)
+    if filters:
+        query = query.where(and_(*filters))
+    query = query.order_by(Event.start_date.desc()).offset(skip).limit(limit)
+    result = await db.execute(query)
+    return [_to_response(e) for e in result.scalars().all()]
+
+
+@router.post("/", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
+async def create_event(
+    req: EventCreate,
     current_user: User = Depends(require_role(UserRole.STAFF)),
     db: AsyncSession = Depends(get_db),
 ):
-    """Predict likelihood of sponsor contract renewal using engagement data."""
-    sponsor = await db.get(Sponsor, sponsor_id)
-    if not sponsor:
-        raise HTTPException(status_code=404, detail="Sponsor not found")
-
-    days_to_expiry = (sponsor.contract_end - date.today()).days
-    context = {
-        "tier": sponsor.tier.value,
-        "annual_spend": float(sponsor.annual_spend),
-        "engagement_score": sponsor.engagement_score,
-        "days_to_contract_expiry": days_to_expiry,
-        "sector": sponsor.sector,
-        "naming_rights": sponsor.naming_rights,
-    }
-
-    system = (
-        "You are a sports sponsorship retention AI. "
-        "Return ONLY valid JSON with keys: renewal_probability (0.0-1.0), "
-        "risk_factors (list of strings), recommended_action (string), "
-        "suggested_upsell (string or null). No preamble."
+    if req.end_date < req.start_date:
+        raise HTTPException(status_code=422, detail="end_date must be >= start_date")
+    event = Event(
+        id=str(uuid.uuid4()),
+        name=req.name,
+        category=req.category,
+        sport=req.sport,
+        facility_id=req.facility_id,
+        start_date=req.start_date,
+        end_date=req.end_date,
+        expected_attendance=req.expected_attendance,
+        organizer=req.organizer,
+        notes=req.notes,
+        revenue=Decimal("0.00"),
+        status="upcoming",
     )
-    prompt = f"Sponsor data: {json.dumps(context)}"
-
-    try:
-        raw = await _claude(system, prompt)
-        data = json.loads(raw.strip().strip("```json").strip("```"))
-        sponsor.renewal_risk = 1.0 - data["renewal_probability"]
-        return SponsorRenewalResponse(sponsor_id=sponsor_id, **data)
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"AI inference error: {e}")
+    db.add(event)
+    await db.flush()
+    return _to_response(event)
 
 
-@router.post("/grant-match", response_model=list[GrantMatchResponse])
-async def match_grants(
-    req: GrantMatchRequest,
+@router.get("/{event_id}", response_model=EventResponse)
+async def get_event(
+    event_id: str,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    event = await db.get(Event, event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    return _to_response(event)
+
+
+@router.patch("/{event_id}", response_model=EventResponse)
+async def update_event(
+    event_id: str,
+    req: EventUpdate,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    event = await db.get(Event, event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    for field, value in req.model_dump(exclude_none=True).items():
+        setattr(event, field, value)
+    await db.flush()
+    return _to_response(event)
+
+
+@router.post("/{event_id}/attendance", response_model=EventResponse)
+async def record_attendance(
+    event_id: str,
+    req: AttendanceUpdate,
+    current_user: User = Depends(require_role(UserRole.STAFF)),
+    db: AsyncSession = Depends(get_db),
+):
+    """Record post-event actual attendance and revenue. Sets status to completed."""
+    event = await db.get(Event, event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    event.actual_attendance = req.actual_attendance
+    if req.revenue is not None:
+        event.revenue = req.revenue
+    event.status = "completed"
+    await db.flush()
+    return _to_response(event)
+
+
+@router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def cancel_event(
+    event_id: str,
     current_user: User = Depends(require_role(UserRole.ADMIN)),
     db: AsyncSession = Depends(get_db),
 ):
-    """
-    AI grant matcher — identifies best-fit grants for NXS Foundation.
-    Mirrors grant_match_ai.py and program_grant_opportunity_matcher.py.
-    CRITICAL: Foundation grants (CDBG, USDA, MN DEED, AmeriCorps, MN DNR)
-    are only available to NXS Foundation Inc. (501c3), not NXS Development LLC.
-    """
-    existing_result = await db.execute(select(Grant))
-    existing = {g.name for g in existing_result.scalars().all()}
-
-    system = (
-        "You are a grant matching AI for NXS Foundation Inc. (501c3), the nonprofit arm of NXS National Complex "
-        "in Proctor, MN. The complex includes a 171,700 sqft sports dome, 36,100 sqft hardcourt dome, "
-        "health center, nature trails connecting to Superior Hiking Trail and Willard Munger State Trail, "
-        "campground, and outdoor soccer fields. "
-        "Return ONLY a valid JSON array of grant objects with keys: "
-        "grant_name, funder, match_score (0.0-1.0), match_reasons (list), "
-        "estimated_award (number or null), deadline (YYYY-MM-DD or null), "
-        "requires_foundation (bool). No preamble. Include 5-8 grants."
-    )
-    prompt = (
-        f"Focus area: {req.focus_area}\n"
-        f"Applying entity: {req.entity}\n"
-        f"Current date: {date.today()}\n"
-        f"Already tracked grants: {list(existing)[:10]}"
-    )
-
-    try:
-        raw = await _claude(system, prompt, max_tokens=2000)
-        grants_data = json.loads(raw.strip().strip("```json").strip("```"))
-        results = []
-        for i, g in enumerate(grants_data):
-            results.append(GrantMatchResponse(
-                grant_id=f"ai-match-{i}",
-                grant_name=g["grant_name"],
-                funder=g["funder"],
-                match_score=g["match_score"],
-                match_reasons=g["match_reasons"],
-                estimated_award=g.get("estimated_award"),
-                deadline=g.get("deadline"),
-                requires_foundation=g.get("requires_foundation", True),
-            ))
-        return results
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"AI inference error: {e}")
-
-
-@router.get("/revenue-insights", response_model=RevenueInsightResponse)
-async def revenue_insights(
-    period: str = "last_30_days",
-    current_user: User = Depends(require_role(UserRole.INVESTOR)),
-    db: AsyncSession = Depends(get_db),
-):
-    """
-    AI revenue analysis. Investor+ access.
-    Mirrors ai_revenue_maximizer.py and financial_trend_dashboard_generator.py.
-    """
-    cutoff = date.today() - timedelta(days=30)
-    result = await db.execute(
-        select(
-            RevenueRecord.category,
-            func.sum(RevenueRecord.amount).label("total")
-        ).where(RevenueRecord.date >= cutoff)
-         .group_by(RevenueRecord.category)
-    )
-    by_category = {row.category.value: float(row.total) for row in result}
-    total = sum(by_category.values())
-
-    system = (
-        "You are a financial intelligence AI for NXS National Complex. "
-        "Return ONLY valid JSON with keys: top_stream (string), "
-        "underperforming_streams (list of strings), "
-        "ai_recommendations (list of 3-4 actionable strings), "
-        "projected_next_month (number). No preamble."
-    )
-    prompt = (
-        f"Period: {period}\n"
-        f"Total revenue: ${total:,.0f}\n"
-        f"Revenue by category: {json.dumps(by_category)}\n"
-        f"Target Year 1: $16,968,000 | Year 5: $35,640,000"
-    )
-
-    try:
-        raw = await _claude(system, prompt)
-        data = json.loads(raw.strip().strip("```json").strip("```"))
-        return RevenueInsightResponse(
-            period=period,
-            total_revenue=total,
-            **data,
-        )
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=f"AI inference error: {e}")
-
-
-@router.get("/facility-chat")
-async def facility_chat(
-    message: str,
-    current_user: User = Depends(require_role(UserRole.MEMBER)),
-):
-    """
-    Conversational AI assistant for members and staff.
-    Mirrors ai_facility_chat.py. Knows NXS campus specs.
-    """
-    system = (
-        "You are the NXS National Complex AI assistant at 704 Kirkus Street, Proctor, MN. "
-        "The campus includes: Large Dome (294'x584', 171,700 sqft full turf), "
-        "Smaller Dome (36,100 sqft hardcourt), Health Center (15,700 sqft), "
-        "Hotel (85 units), Apartments (40 units), 2 outdoor soccer fields (195'x330'), "
-        "tent/RV campground, and trails connecting to the Superior Hiking Trail, "
-        "Willard Munger State Trail, and Carlton County snowmobile corridor. "
-        "Total parking: 1,656 stalls. "
-        "Be helpful, concise, and friendly. Direct complex questions to staff."
-    )
-    try:
-        response = await _claude(system, message, max_tokens=500)
-        return {"response": response}
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    event = await db.get(Event, event_id)
+    if not event:
+        raise HTTPException(status_code=404, detail="Event not found")
+    event.status = "cancelled"
+    await db.flush()

@@ -1,106 +1,110 @@
 """
-SportAI Suite — Onboarding Models
-OnboardingSession, OnboardingSurface, OnboardingInvite
+Auth core — JWT tokens with 6-tier role-based access control.
+
+Roles (lowest → highest privilege):
+  public     → unauthenticated, read-only public schedule
+  member     → booking, personal profile, class registration
+  sponsor    → sponsor portal, attribution reports, CLO data
+  investor   → financial dashboards, DSCR, projections
+  staff      → facility management, event ops, referee scheduling
+  admin      → full platform access, user management, AI config
+
+Replaces the flat secrets.json / viewer|analyst|admin model.
 """
 
-import uuid
-import enum
-from datetime import datetime, date
-from decimal import Decimal
-from sqlalchemy import String, Integer, Numeric, Boolean, DateTime, Date, Text, Enum as SAEnum, func
-from sqlalchemy.orm import Mapped, mapped_column, relationship
-from core.database import Base
+from datetime import datetime, timedelta, timezone
+from typing import Optional
+from fastapi import Depends, HTTPException, status
+from fastapi.security import OAuth2PasswordBearer
+from jose import JWTError, jwt
+from passlib.context import CryptContext
+from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import select
+
+from core.config import settings
+from core.database import get_db
+from models.user import User, UserRole
+
+pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/api/auth/token")
+
+# Role hierarchy — higher index = more privilege
+ROLE_LEVELS = {
+    UserRole.PUBLIC:   0,
+    UserRole.MEMBER:   1,
+    UserRole.SPONSOR:  2,
+    UserRole.INVESTOR: 3,
+    UserRole.STAFF:    4,
+    UserRole.ADMIN:    5,
+}
 
 
-class OnboardingStep(str, enum.Enum):
-    ORGANIZATION = "organization"
-    FACILITIES   = "facilities"
-    STAFF        = "staff"
-    MODULES      = "modules"
-    BILLING      = "billing"
-    COMPLETE     = "complete"
+def hash_password(password: str) -> str:
+    return pwd_context.hash(password)
 
 
-class OnboardingSession(Base):
-    __tablename__ = "onboarding_sessions"
-
-    id:                  Mapped[str]              = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    tenant_id:           Mapped[str]              = mapped_column(String, unique=True, nullable=False, index=True)
-    current_step:        Mapped[OnboardingStep]   = mapped_column(SAEnum(OnboardingStep), default=OnboardingStep.ORGANIZATION)
-    # Step completion flags
-    org_complete:        Mapped[bool]             = mapped_column(Boolean, default=False)
-    facilities_complete: Mapped[bool]             = mapped_column(Boolean, default=False)
-    staff_complete:      Mapped[bool]             = mapped_column(Boolean, default=False)
-    modules_complete:    Mapped[bool]             = mapped_column(Boolean, default=False)
-    billing_complete:    Mapped[bool]             = mapped_column(Boolean, default=False)
-    completed:           Mapped[bool]             = mapped_column(Boolean, default=False)
-    # Org info
-    facility_name:       Mapped[str]              = mapped_column(String(200), nullable=True)
-    facility_type:       Mapped[str]              = mapped_column(String(50),  nullable=True)
-    address:             Mapped[str]              = mapped_column(String(300), nullable=True)
-    city:                Mapped[str]              = mapped_column(String(100), nullable=True)
-    state:               Mapped[str]              = mapped_column(String(50),  nullable=True)
-    zip_code:            Mapped[str]              = mapped_column(String(20),  nullable=True)
-    phone:               Mapped[str]              = mapped_column(String(30),  nullable=True)
-    website:             Mapped[str]              = mapped_column(String(200), nullable=True)
-    primary_sport:       Mapped[str]              = mapped_column(String(100), nullable=True)
-    annual_visitors_est: Mapped[int]              = mapped_column(Integer, nullable=True)
-    # Facilities summary
-    surface_count:       Mapped[int]              = mapped_column(Integer, default=0)
-    total_sqft:          Mapped[int]              = mapped_column(Integer, nullable=True)
-    amenities:           Mapped[str]              = mapped_column(String(500), nullable=True)
-    # Staff
-    staff_invited:       Mapped[int]              = mapped_column(Integer, default=0)
-    # Modules
-    modules_enabled:     Mapped[str]              = mapped_column(Text, nullable=True)  # comma-separated
-    # Billing
-    plan_tier:           Mapped[str]              = mapped_column(String(50), nullable=True)
-    tos_accepted:        Mapped[bool]             = mapped_column(Boolean, default=False)
-    go_live_date:        Mapped[date]             = mapped_column(Date, nullable=True)
-    completed_at:        Mapped[datetime]         = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at:          Mapped[datetime]         = mapped_column(DateTime(timezone=True), server_default=func.now())
-    updated_at:          Mapped[datetime]         = mapped_column(DateTime(timezone=True), server_default=func.now(), onupdate=func.now())
-
-    surfaces: Mapped[list["OnboardingSurface"]] = relationship(back_populates="session", cascade="all, delete-orphan")
-    invites:  Mapped[list["OnboardingInvite"]]  = relationship(back_populates="session", cascade="all, delete-orphan")
+def verify_password(plain: str, hashed: str) -> bool:
+    return pwd_context.verify(plain, hashed)
 
 
-class OnboardingSurface(Base):
-    __tablename__ = "onboarding_surfaces"
-
-    id:           Mapped[str]     = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    session_id:   Mapped[str]     = mapped_column(String, nullable=False, index=True)
-    name:         Mapped[str]     = mapped_column(String(200), nullable=False)
-    surface_type: Mapped[str]     = mapped_column(String(50), nullable=False)
-    dimensions:   Mapped[str]     = mapped_column(String(100), nullable=True)
-    capacity:     Mapped[int]     = mapped_column(Integer, nullable=True)
-    hourly_rate:  Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=True)
-    prime_rate:   Mapped[Decimal] = mapped_column(Numeric(8, 2), nullable=True)
-    is_indoor:    Mapped[bool]    = mapped_column(Boolean, default=True)
-    created_at:   Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-
-    from sqlalchemy.orm import relationship
-    session: Mapped["OnboardingSession"] = relationship(back_populates="surfaces",
-        primaryjoin="OnboardingSurface.session_id == OnboardingSession.id",
-        foreign_keys=[session_id])
+def create_access_token(data: dict, expires_delta: Optional[timedelta] = None) -> str:
+    to_encode = data.copy()
+    expire = datetime.now(timezone.utc) + (
+        expires_delta or timedelta(minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES)
+    )
+    to_encode.update({"exp": expire})
+    return jwt.encode(to_encode, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
-class OnboardingInvite(Base):
-    __tablename__ = "onboarding_invites"
+def create_refresh_token(user_id: str) -> str:
+    return create_access_token(
+        {"sub": user_id, "type": "refresh"},
+        expires_delta=timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS),
+    )
 
-    id:           Mapped[str]      = mapped_column(String, primary_key=True, default=lambda: str(uuid.uuid4()))
-    session_id:   Mapped[str]      = mapped_column(String, nullable=False, index=True)
-    email:        Mapped[str]      = mapped_column(String(200), nullable=False)
-    first_name:   Mapped[str]      = mapped_column(String(100), nullable=False)
-    last_name:    Mapped[str]      = mapped_column(String(100), nullable=False)
-    role:         Mapped[str]      = mapped_column(String(30), nullable=False)
-    invite_token: Mapped[str]      = mapped_column(String(80), unique=True, nullable=False)
-    accepted:     Mapped[bool]     = mapped_column(Boolean, default=False)
-    accepted_at:  Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
-    expires_at:   Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at:   Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    from sqlalchemy.orm import relationship
-    session: Mapped["OnboardingSession"] = relationship(back_populates="invites",
-        primaryjoin="OnboardingInvite.session_id == OnboardingSession.id",
-        foreign_keys=[session_id])
+async def get_current_user(
+    token: str = Depends(oauth2_scheme),
+    db: AsyncSession = Depends(get_db),
+) -> User:
+    credentials_exc = HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid credentials",
+        headers={"WWW-Authenticate": "Bearer"},
+    )
+    try:
+        payload = jwt.decode(token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM])
+        user_id: str = payload.get("sub")
+        if not user_id:
+            raise credentials_exc
+    except JWTError:
+        raise credentials_exc
+
+    result = await db.execute(select(User).where(User.id == user_id))
+    user = result.scalar_one_or_none()
+    if not user or not user.is_active:
+        raise credentials_exc
+    return user
+
+
+def require_role(minimum_role: UserRole):
+    """
+    FastAPI dependency factory.
+    Usage: user: User = Depends(require_role(UserRole.STAFF))
+    """
+    async def _require(user: User = Depends(get_current_user)) -> User:
+        if ROLE_LEVELS[user.role] < ROLE_LEVELS[minimum_role]:
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail=f"Requires {minimum_role.value} access or higher.",
+            )
+        return user
+    return _require
+
+
+# Convenience shortcuts
+require_member   = Depends(require_role(UserRole.MEMBER))
+require_sponsor  = Depends(require_role(UserRole.SPONSOR))
+require_investor = Depends(require_role(UserRole.INVESTOR))
+require_staff    = Depends(require_role(UserRole.STAFF))
+require_admin    = Depends(require_role(UserRole.ADMIN))

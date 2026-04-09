@@ -1,119 +1,128 @@
-"""Add waitlist AI engine tables
+"""Add organizational structure tables
 
-Revision ID: 008_waitlist_engine
-Revises: 007_saas_multitenant
-Create Date: 2026-04-08
+Revision ID: 006_org_structure
+Revises: 005_foundation
+Create Date: 2026-04-07
+
+Four entities: Nexus Domes Inc., NXS National Complex, LPF Foundation, NGP Development
 """
 
 from alembic import op
 import sqlalchemy as sa
 
-revision = "008_waitlist_engine"
-down_revision = "007_saas_multitenant"
+revision     = '006_org_structure'
+down_revision = '005_foundation'
 branch_labels = None
-depends_on = None
+depends_on    = None
 
 
-def upgrade():
-    # ── waitlist_queue ────────────────────────────────────────────────────────
-    op.create_table(
-        "waitlist_queue",
-        sa.Column("id",               sa.String,  primary_key=True),
-        sa.Column("queue_ref",        sa.String(16),  unique=True, nullable=False),
-        sa.Column("member_id",        sa.String(50),  nullable=False, index=True),
-        sa.Column("member_name",      sa.String(100), nullable=False),
-        sa.Column("member_tier",      sa.String(20),  server_default="Standard"),
-        sa.Column("waitlist_type",    sa.String(20),  nullable=False, index=True),
-        sa.Column("resource_id",      sa.String(50),  nullable=True),
-        sa.Column("slot_label",       sa.String(200), nullable=False),
-        sa.Column("requested_date",   sa.DateTime(timezone=True), nullable=True),
-        sa.Column("priority_score",   sa.Numeric(6, 2),  server_default="0", index=True),
-        sa.Column("tier_weight",      sa.Numeric(6, 2),  server_default="0"),
-        sa.Column("wait_time_bonus",  sa.Numeric(6, 2),  server_default="0"),
-        sa.Column("fairness_penalty", sa.Numeric(6, 2),  server_default="0"),
-        sa.Column("ai_random_factor", sa.Numeric(6, 2),  server_default="0"),
-        sa.Column("recent_wins",      sa.Integer,        server_default="0"),
-        sa.Column("status",           sa.String(20),     server_default="waiting", index=True),
-        sa.Column("offer_method",     sa.String(10),     server_default="all"),
-        sa.Column("joined_at",        sa.DateTime(timezone=True), server_default=sa.func.now()),
-        sa.Column("offered_at",       sa.DateTime(timezone=True), nullable=True),
-        sa.Column("resolved_at",      sa.DateTime(timezone=True), nullable=True),
-        sa.Column("offer_expires_at", sa.DateTime(timezone=True), nullable=True),
-        sa.Column("notes",            sa.Text, nullable=True),
-        sa.Column("created_at",       sa.DateTime(timezone=True), server_default=sa.func.now()),
-        sa.Column("updated_at",       sa.DateTime(timezone=True), server_default=sa.func.now()),
+def upgrade() -> None:
+
+    op.create_table('org_entities',
+        sa.Column('id',               sa.String(),     nullable=False),
+        sa.Column('entity_type',      sa.Enum('nexus_domes_inc','nxs_national_complex','lpf_foundation_inc','ngp_development', name='legalentity'), nullable=False),
+        sa.Column('legal_name',       sa.String(255),  nullable=False),
+        sa.Column('dba',              sa.String(255),  nullable=True),
+        sa.Column('entity_structure', sa.String(100),  nullable=True),
+        sa.Column('ein',              sa.String(20),   nullable=True),
+        sa.Column('stage',            sa.Enum('concept','planning','pre_launch','operational','expansion','mature', name='entitystage'), nullable=False, server_default='operational'),
+        sa.Column('parent_entity',    sa.String(255),  nullable=True),
+        sa.Column('address',          sa.Text(),       nullable=True),
+        sa.Column('description',      sa.Text(),       nullable=True),
+        sa.Column('mission',          sa.Text(),       nullable=True),
+        sa.Column('vision',           sa.Text(),       nullable=True),
+        sa.Column('year_founded',     sa.Integer(),    nullable=True),
+        sa.Column('headcount',        sa.Integer(),    nullable=True),
+        sa.Column('annual_revenue',   sa.Numeric(14,2),nullable=True),
+        sa.Column('total_assets',     sa.Numeric(14,2),nullable=True),
+        sa.Column('website',          sa.String(255),  nullable=True),
+        sa.Column('primary_contact',  sa.String(255),  nullable=True),
+        sa.Column('primary_email',    sa.String(255),  nullable=True),
+        sa.Column('notes',            sa.Text(),       nullable=True),
+        sa.Column('is_active',        sa.Boolean(),    nullable=False, server_default='true'),
+        sa.Column('created_at',       sa.DateTime(timezone=True), server_default=sa.text('now()')),
+        sa.PrimaryKeyConstraint('id'),
+        sa.UniqueConstraint('entity_type'),
     )
+    op.create_index('ix_org_entities_type',  'org_entities', ['entity_type'])
 
-    # ── waitlist_offers ───────────────────────────────────────────────────────
-    op.create_table(
-        "waitlist_offers",
-        sa.Column("id",             sa.String, primary_key=True),
-        sa.Column("queue_entry_id", sa.String, sa.ForeignKey("waitlist_queue.id", ondelete="CASCADE"), nullable=False, index=True),
-        sa.Column("offer_token",    sa.String(80), unique=True, nullable=False, index=True),
-        sa.Column("slot_label",     sa.String(200), nullable=False),
-        sa.Column("resource_id",    sa.String(50),  nullable=True),
-        sa.Column("offer_method",   sa.String(10),  nullable=False),
-        sa.Column("offered_at",     sa.DateTime(timezone=True), server_default=sa.func.now()),
-        sa.Column("expires_at",     sa.DateTime(timezone=True), nullable=False),
-        sa.Column("accepted_at",    sa.DateTime(timezone=True), nullable=True),
-        sa.Column("declined_at",    sa.DateTime(timezone=True), nullable=True),
-        sa.Column("expired",        sa.Boolean, server_default="false"),
-        sa.Column("accepted",       sa.Boolean, server_default="false"),
-        sa.Column("booking_id",     sa.String(50), nullable=True),
+    op.create_table('business_plans',
+        sa.Column('id',            sa.String(),    nullable=False),
+        sa.Column('entity_type',   sa.Enum('nexus_domes_inc','nxs_national_complex','lpf_foundation_inc','ngp_development', name='legalentity'), nullable=False),
+        sa.Column('section',       sa.Enum('executive_summary','company_overview','market_analysis','competitive_analysis','products_services','marketing_strategy','operations','management_team','financial_projections','funding_request','exit_strategy','risk_analysis','appendix', name='businessplansection'), nullable=False),
+        sa.Column('version',       sa.Integer(),   nullable=False, server_default='1'),
+        sa.Column('title',         sa.String(255), nullable=False),
+        sa.Column('content',       sa.Text(),      nullable=False),
+        sa.Column('ai_generated',  sa.Boolean(),   nullable=False, server_default='false'),
+        sa.Column('word_count',    sa.Integer(),   nullable=True),
+        sa.Column('last_reviewed', sa.Date(),      nullable=True),
+        sa.Column('reviewer',      sa.String(255), nullable=True),
+        sa.Column('is_approved',   sa.Boolean(),   nullable=False, server_default='false'),
+        sa.Column('notes',         sa.Text(),      nullable=True),
+        sa.Column('created_at',    sa.DateTime(timezone=True), server_default=sa.text('now()')),
+        sa.Column('updated_at',    sa.DateTime(timezone=True), server_default=sa.text('now()')),
+        sa.PrimaryKeyConstraint('id'),
     )
+    op.create_index('ix_business_plans_entity',  'business_plans', ['entity_type'])
+    op.create_index('ix_business_plans_section', 'business_plans', ['section'])
 
-    # ── waitlist_events ───────────────────────────────────────────────────────
-    op.create_table(
-        "waitlist_events",
-        sa.Column("id",             sa.String, primary_key=True),
-        sa.Column("queue_entry_id", sa.String, sa.ForeignKey("waitlist_queue.id", ondelete="CASCADE"), nullable=False, index=True),
-        sa.Column("event_type",     sa.String(50), nullable=False),
-        sa.Column("event_detail",   sa.Text,       nullable=True),
-        sa.Column("triggered_by",   sa.String(100), nullable=True),
-        sa.Column("created_at",     sa.DateTime(timezone=True), server_default=sa.func.now()),
+    op.create_table('strategic_initiatives',
+        sa.Column('id',                sa.String(),    nullable=False),
+        sa.Column('title',             sa.String(255), nullable=False),
+        sa.Column('description',       sa.Text(),      nullable=True),
+        sa.Column('owner_entity',      sa.Enum('nexus_domes_inc','nxs_national_complex','lpf_foundation_inc','ngp_development', name='legalentity'), nullable=False),
+        sa.Column('entities_involved', sa.String(500), nullable=True),
+        sa.Column('status',            sa.Enum('identified','planning','active','on_hold','complete','cancelled', name='initiativestatus'), nullable=False, server_default='identified'),
+        sa.Column('priority',          sa.Enum('critical','high','medium','low', name='initiativepriority'), nullable=False, server_default='medium'),
+        sa.Column('target_date',       sa.Date(),      nullable=True),
+        sa.Column('completion_date',   sa.Date(),      nullable=True),
+        sa.Column('budget_required',   sa.Numeric(12,2), nullable=True),
+        sa.Column('budget_approved',   sa.Numeric(12,2), nullable=True),
+        sa.Column('kpi_target',        sa.String(500), nullable=True),
+        sa.Column('kpi_actual',        sa.String(500), nullable=True),
+        sa.Column('progress_pct',      sa.Integer(),   nullable=False, server_default='0'),
+        sa.Column('notes',             sa.Text(),      nullable=True),
+        sa.Column('created_at',        sa.DateTime(timezone=True), server_default=sa.text('now()')),
+        sa.PrimaryKeyConstraint('id'),
     )
+    op.create_index('ix_strategic_initiatives_status',   'strategic_initiatives', ['status'])
+    op.create_index('ix_strategic_initiatives_priority', 'strategic_initiatives', ['priority'])
 
-    # ── no_show_records ───────────────────────────────────────────────────────
-    op.create_table(
-        "no_show_records",
-        sa.Column("id",              sa.String, primary_key=True),
-        sa.Column("member_id",       sa.String(50),  nullable=False, index=True),
-        sa.Column("booking_ref",     sa.String(50),  nullable=False),
-        sa.Column("resource_id",     sa.String(50),  nullable=True),
-        sa.Column("slot_label",      sa.String(200), nullable=False),
-        sa.Column("scheduled_at",    sa.DateTime(timezone=True), nullable=False),
-        sa.Column("released_at",     sa.DateTime(timezone=True), server_default=sa.func.now()),
-        sa.Column("checkin_window",  sa.Integer, server_default="15"),
-        sa.Column("auto_released",   sa.Boolean, server_default="true"),
-        sa.Column("penalty_applied", sa.Boolean, server_default="false"),
-        sa.Column("penalty_points",  sa.Integer, server_default="0"),
+    op.create_table('development_projects',
+        sa.Column('id',                sa.String(),    nullable=False),
+        sa.Column('project_name',      sa.String(255), nullable=False),
+        sa.Column('entity_type',       sa.Enum('nexus_domes_inc','nxs_national_complex','lpf_foundation_inc','ngp_development', name='legalentity'), nullable=False, server_default='ngp_development'),
+        sa.Column('phase',             sa.Enum('feasibility','design','permitting','construction','commissioning','operational', name='developmentphase'), nullable=False, server_default='feasibility'),
+        sa.Column('status',            sa.Enum('pipeline','active','on_hold','complete','cancelled', name='developmentprojectstatus'), nullable=False, server_default='pipeline'),
+        sa.Column('description',       sa.Text(),      nullable=True),
+        sa.Column('sqft',              sa.Integer(),   nullable=True),
+        sa.Column('total_investment',  sa.Numeric(14,2), nullable=True),
+        sa.Column('spent_to_date',     sa.Numeric(14,2), nullable=True, server_default='0'),
+        sa.Column('projected_revenue', sa.Numeric(14,2), nullable=True),
+        sa.Column('expected_roi_pct',  sa.Numeric(6,2),  nullable=True),
+        sa.Column('payback_years',     sa.Numeric(4,1),  nullable=True),
+        sa.Column('start_date',        sa.Date(),      nullable=True),
+        sa.Column('target_completion', sa.Date(),      nullable=True),
+        sa.Column('actual_completion', sa.Date(),      nullable=True),
+        sa.Column('financing_sources', sa.Text(),      nullable=True),
+        sa.Column('engineer',          sa.String(255), nullable=True),
+        sa.Column('project_number',    sa.String(100), nullable=True),
+        sa.Column('permits',           sa.String(500), nullable=True),
+        sa.Column('jobs_created',      sa.Integer(),   nullable=True),
+        sa.Column('community_impact',  sa.Text(),      nullable=True),
+        sa.Column('notes',             sa.Text(),      nullable=True),
+        sa.Column('is_active',         sa.Boolean(),   nullable=False, server_default='true'),
+        sa.Column('created_at',        sa.DateTime(timezone=True), server_default=sa.text('now()')),
+        sa.PrimaryKeyConstraint('id'),
     )
-
-    # ── waitlist_config ───────────────────────────────────────────────────────
-    op.create_table(
-        "waitlist_config",
-        sa.Column("id",                        sa.String, primary_key=True),
-        sa.Column("waitlist_type",             sa.String(20), unique=True, nullable=False),
-        sa.Column("offer_window_minutes",      sa.Integer, server_default="15"),
-        sa.Column("checkin_window_minutes",    sa.Integer, server_default="15"),
-        sa.Column("max_queue_size",            sa.Integer, server_default="50"),
-        sa.Column("allow_overbooking",         sa.Boolean, server_default="false"),
-        sa.Column("overbooking_pct",           sa.Numeric(4, 2), server_default="0.10"),
-        sa.Column("charter_weight",            sa.Numeric(5, 1), server_default="40.0"),
-        sa.Column("vip_weight",                sa.Numeric(5, 1), server_default="30.0"),
-        sa.Column("active_weight",             sa.Numeric(5, 1), server_default="20.0"),
-        sa.Column("standard_weight",           sa.Numeric(5, 1), server_default="10.0"),
-        sa.Column("wait_time_bonus_per_hr",    sa.Numeric(4, 1), server_default="3.0"),
-        sa.Column("fairness_penalty_per_win",  sa.Numeric(4, 1), server_default="8.0"),
-        sa.Column("ai_random_max",             sa.Numeric(4, 1), server_default="8.0"),
-        sa.Column("is_active",                 sa.Boolean, server_default="true"),
-        sa.Column("updated_at",                sa.DateTime(timezone=True), server_default=sa.func.now()),
-    )
+    op.create_index('ix_dev_projects_status',  'development_projects', ['status'])
+    op.create_index('ix_dev_projects_entity',  'development_projects', ['entity_type'])
 
 
-def downgrade():
-    op.drop_table("waitlist_config")
-    op.drop_table("no_show_records")
-    op.drop_table("waitlist_events")
-    op.drop_table("waitlist_offers")
-    op.drop_table("waitlist_queue")
+def downgrade() -> None:
+    op.drop_table('development_projects')
+    op.drop_table('strategic_initiatives')
+    op.drop_table('business_plans')
+    op.drop_table('org_entities')
+    for t in ['developmentprojectstatus','developmentphase','initiativepriority','initiativestatus','businessplansection','entitystage','legalentity']:
+        op.execute(f"DROP TYPE IF EXISTS {t}")
